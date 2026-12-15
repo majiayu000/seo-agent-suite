@@ -80,9 +80,15 @@ For owned-site links, prefer an already authorized [Search Console Links export]
 
 For competitor/index comparisons, choose an available authorized [DataForSEO backlinks endpoint](https://docs.dataforseo.com/v3/backlinks-backlinks-live/) or [Ahrefs backlinks tool](https://docs.ahrefs.com/en/api/reference/site-explorer/get-all-backlinks). Record domain/subdomain/exact-URL scope, grouping/filters and live/lost/history selection; retain `last_seen` or the provider's equivalent when supplied. Distinguish crawl timestamps from link creation/removal dates and unknown fields from zero. Confirm priority link presence with a current page fetch before recommending action.
 
-### Google Generative AI Impressions
+<a name="google-generative-ai-impressions"></a>
 
-Checked **2026-10-07**: the authorized [Generative AI performance report (Search)](https://support.google.com/webmasters/answer/16984139?hl=en) reports AI Overviews/AI Mode **impressions**. Record property, PT date window, page/country/device/date dimensions, search-type filter, preliminary status and row limits. Chart/property and table/page aggregation can differ; retain both. Export maps unavailable `~`/`-` values to zero, so preserve their UI status instead of declaring measured zeros. Confirm report access and evidence for the specific property; absent reports do not prove zero exposure. This UI/export documentation does not establish API/MCP support, queries, clicks, conversions or rankings. Its data overlaps [Search Console Web totals](https://developers.google.com/search/docs/appearance/ai-features); do not add them together or call either an all-engine share-of-voice denominator.
+### Google Generative AI Performance (Search)
+
+Checked **2026-12-15**: the authorized [Generative AI performance report (Search)](https://support.google.com/webmasters/answer/16984139?hl=en) shows **clicks, impressions and CTR** for [AI Overviews and AI Mode](https://developers.google.com/search/docs/appearance/ai-features). It excludes Search Labs experiments and the Gemini app. If the property lacks the report, mark these metrics unavailable, not zero. Do not infer them from Web totals or GA4 sessions.
+
+Record the property, PT date window, page/country/device/date dimensions, search-type filter, preliminary status and row limits. Chart and table aggregation can differ by property or page; retain both. Export maps unavailable `~`/`-` values to zero, so preserve their UI status instead of declaring measured zeros.
+
+The report overlaps Search Console Web totals. Do not add its counts to Web totals or use either as an all-engine share-of-voice denominator. The UI/export does not establish API/MCP support, individual queries, conversions or rankings.
 
 ### Google Search Generative AI Control
 
@@ -111,7 +117,7 @@ For provider AI visibility samples, record platform/model, prompt set and select
 | Core Web Vitals | Public PageSpeed Insights, available CrUX | No site ownership prerequisite; check route/key/quota and field availability; separate lab/field |
 | Keyword research | DataForSEO or SE Ranking | Needs API/account |
 | Structured data | Schema Markup Validator / Rich Results Test | General vocabulary versus Google feature eligibility |
-| Google AI impressions | Authorized GSC Generative AI performance UI/export | AIO/AI Mode impressions; overlaps Web totals; preserve unavailable values |
+| Google AI Search performance | Authorized GSC Generative AI performance report (Search) UI/export | AI Overviews and AI Mode clicks, impressions and CTR; overlaps Web totals; preserve unavailable values |
 | AI visibility / GEO | Authorized Bing citation report or provider prompt samples | Same-query Citation Share versus prompt-sample denominators; no global share inference |
 | Observed AI-attributed visits | Authorized GA4 native session reports | AI Assistant versus Organic Search; preserve attribution scope and unknowns |
 | Owned-site backlinks | Authorized GSC Links export; DataForSEO/Ahrefs if needed | GSC is a sample; check index scope and live/lost status |

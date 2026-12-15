@@ -25,7 +25,7 @@ Use this skill before relying on external SEO data. Read `references/data-source
 - DataForSEO: keyword, SERP, and competitor data via API.
 - SE Ranking: packaged SEO/GEO workflows and share-of-voice style reporting.
 - Backlinks: existing authorized Search Console Links exports for owned-site samples, or available DataForSEO/Ahrefs tools for their index and competitor scope.
-- AI visibility: authorized GSC generative-AI impressions, Bing citation reports, or provider-defined prompt samples; follow the dated source boundaries in `references/data-sources.md`. GA4 AI-attributed sessions measure visits separately.
+- AI visibility: use clicks, impressions and CTR from the authorized GSC Generative AI performance report for Search. A missing report means unavailable, not zero. Never add AI results to Web totals. Keep Bing citations and provider prompt samples separate. In GA4, recognized chatbot visits use AI Assistant; organic AI Overviews and AI Mode visits use Organic Search. Leave Direct unattributed. See `references/data-sources.md` for limits.
 
 ## Source-Selection Examples
 
