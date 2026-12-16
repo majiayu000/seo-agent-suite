@@ -73,6 +73,22 @@ class ReadmeHeadingContract(unittest.TestCase):
             with self.subTest(text=text):
                 self.assertIsNone(self.collect(text)['first_heading'])
 
+    def test_utf8_signature_before_heading_or_fence(self):
+        for prefix in ('', ' ```sh\n# Example\n ```\n', '~~~\n# Example\n~~~\n'):
+            with self.subTest(prefix=prefix):
+                text = prefix + '# 审计 \ufeff title\n## Later\n'
+                self.assertEqual(self.collect('\ufeff' + text), self.collect(text))
+
+    def test_only_one_initial_signature_is_ignored_after_byte_admission(self):
+        self.assertEqual(self.collect('\ufeff\ufeff# Text\n# Real\n')['first_heading'], '# Real')
+        self.assertEqual(self.collect('Intro\n\ufeff# Text\n# Real\n')['first_heading'], '# Real')
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            raw = '# Title\r\n'.encode('utf-8-sig')
+            (root / 'README.md').write_bytes(raw)
+            self.assertEqual(repo.collect_readmes(root, len(raw))[0]['first_heading'], '# Title')
+            self.assertEqual(repo.collect_readmes(root, len(raw) - 1)[0]['reason_code'], 'input_too_large')
+
     def test_other_readme_evidence_is_unchanged(self):
         text = '\n  ```sh  \n# ignored\n```\n  ## Title ###  \n\n'
         self.assertEqual(self.collect(text), {'path': 'README.md', 'line_count': 6, 'first_heading': '## Title ###', 'first_non_empty': '```sh'})

@@ -404,7 +404,7 @@ def collect_readmes(root: Path, max_input_bytes: int | None = None) -> list[dict
         if not path.is_file():
             continue
         try:
-            lines = read_input_text(path, max_input_bytes, errors="replace").splitlines()
+            lines = read_input_text(path, max_input_bytes, errors="replace").removeprefix("\ufeff").splitlines()
         except InputTooLargeError as exc:
             readmes.append({"path": str(path.relative_to(root)), "status": "error", "reason_code": "input_too_large", "reason": str(exc)})
             continue
@@ -493,8 +493,8 @@ def parse_scalar(value: str) -> object:
         literal = quoted.group(1)
         content = literal[1:-1]
         return content.replace("''", "'") if literal.startswith("'") else decode_yaml_quoted_string(content)
-    if value.startswith('"'):
-        raise ValueError("unsupported or malformed double-quoted YAML scalar")
+    if quote_kind := {"'": "single", '"': "double"}.get(value[:1]):
+        raise ValueError(f"unsupported or malformed {quote_kind}-quoted YAML scalar")
     value = re.split(r"(?:^|\s+)#", value, maxsplit=1)[0].rstrip()
     # Aliases cannot be typed without resolving the document's anchors.
     if value.startswith("*"):
