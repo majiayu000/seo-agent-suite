@@ -70,6 +70,21 @@ class YamlEscapeTests(unittest.TestCase):
                                     capture_output=True, text=True, env=env, timeout=15)
             return result
 
+    def test_malformed_single_quotes_do_not_fall_back_to_plain_strings(self):
+        for value in ("'sample", "'sample' extra", "!!str 'sample's'", "&label 'sample'#comment"):
+            with self.subTest(value=value):
+                result = self.run_cli(value)
+                self.assertEqual(result.returncode, 2)
+                self.assertEqual(result.stdout, '')
+                self.assertIn('single-quoted YAML scalar', result.stderr)
+                self.assertNotIn('sample', result.stderr)
+                self.assertNotIn('Traceback', result.stderr)
+
+    def test_valid_single_quotes_and_plain_apostrophes(self):
+        self.assertEqual(repo.parse_scalar("!!str 'it''s # valid' # comment"), "it's # valid")
+        self.assertEqual(repo.parse_scalar("&label ''"), '')
+        self.assertEqual(repo.parse_scalar("it's fine # comment"), "it's fine")
+
     def test_real_cli_json_contains_decoded_evidence(self):
         result = self.run_cli(r'"中文\t\u4e2d\u6587\n\U0001F680 \\\"quote\""')
         self.assertIn(result.returncode, (0, 1), result.stderr)
