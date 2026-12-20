@@ -172,6 +172,7 @@ def cmd_site_meta(args: argparse.Namespace) -> int:
 
 def cmd_compare(args: argparse.Namespace) -> int:
     """Read exactly two regular files; never invoke a collector or provider."""
+    import hashlib
     import os
     import stat
 
@@ -204,6 +205,11 @@ def cmd_compare(args: argparse.Namespace) -> int:
                 os.close(fd)
     if result is None:
         result = compare_reports(*inputs)
+    else:
+        # A later read failure does not invalidate bytes already collected.
+        for side, data in zip(("before", "after"), inputs):
+            if len(data) <= MAX_INPUT_BYTES:
+                result["inputs"][side]["sha256"] = hashlib.sha256(data).hexdigest()
     if args.json:
         _print_json(result)
     else:
