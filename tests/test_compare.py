@@ -267,6 +267,21 @@ class CompareCliTests(unittest.TestCase):
             self.assertEqual(self.invoke(root, before)[0], 2)
             self.assertEqual(self.invoke("-", before)[0], 2)
 
+    def test_read_failure_preserves_prior_in_budget_digest(self):
+        with tempfile.TemporaryDirectory() as root:
+            before = Path(root) / "before.json"
+            missing = Path(root) / "missing.json"
+            for data in (encoded(report()), b"{", b" " * (MAX_INPUT_BYTES + 1)):
+                with self.subTest(length=len(data)):
+                    before.write_bytes(data)
+                    code, result = self.invoke(before, missing)
+                    self.assertEqual(code, 2)
+                    self.assertIn({"input": "after", "code": "unreadable_file"}, result["reasons"])
+                    digest = hashlib.sha256(data).hexdigest() if len(data) <= MAX_INPUT_BYTES else None
+                    self.assertEqual(result["inputs"], {"before": {"sha256": digest}, "after": {"sha256": None}})
+                    self.assertIsNone(result["counts"])
+                    self.assertEqual(result["changes"], [])
+
     def test_cli_bounded_read_size(self):
         with tempfile.TemporaryDirectory() as root:
             path = Path(root) / "a.json"
