@@ -271,12 +271,20 @@ def enrich_site_result(result: MutableMapping[str, Any]) -> dict[str, Any]:
     findings = findings_from_site_audit(result)
     for item in result.get("findings") or []:
         if isinstance(item, Mapping) and "code" in item:
+            evidence_path = item.get("evidence")
+            evidence = []
+            if isinstance(evidence_path, str) and evidence_path:
+                pointer = "/" + "/".join(
+                    token.replace("~", "~0").replace("/", "~1")
+                    for token in evidence_path.split(".")
+                )
+                evidence.append({"kind": "json_pointer", "path": pointer})
             findings.append({**item, **make_finding(
                 id=f"site.assessment.{item['code']}", title=str(item.get("message") or item["code"]),
                 severity={"error": "high", "warning": "medium"}.get(item.get("severity"), "info"),
                 confidence=str(item.get("confidence") or "Hypothesis").lower(),
                 surface="site", status="fail" if item.get("severity") == "error" else "unknown",
-                evidence=[{"kind": "json_pointer", "path": str(item.get("evidence") or "")}],
+                evidence=evidence,
             )})
     page = result.get("page") if isinstance(result.get("page"), Mapping) else {}
     fetch_ok = page.get("status") == "ok"

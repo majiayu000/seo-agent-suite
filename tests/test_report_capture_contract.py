@@ -108,6 +108,18 @@ class ReportCaptureContractTests(unittest.TestCase):
                         finding = next(f for f in result["findings"] if f["id"] == f"site.crawl.{name}.{state}")
                         self.assertEqual(finding["status"], "fail" if state == "missing" else "unknown")
 
+    def test_assessment_evidence_points_to_observed_data(self):
+        body = '<head><meta name="robots" content="noindex"></head>'
+        for result in self.run_audits(body, truncated=False):
+            finding = next(
+                f for f in result["findings"] if f["id"] == "site.assessment.noindex_declared"
+            )
+            self.assertEqual(
+                finding["evidence"],
+                [{"kind": "json_pointer", "path": "/assessment/indexing"}],
+            )
+            self.assertTrue(result["assessment"]["indexing"]["noindex"])
+
     def test_non_html_remains_skipped(self):
         for truncated in (False, True):
             with self.subTest(truncated=truncated):
@@ -116,6 +128,10 @@ class ReportCaptureContractTests(unittest.TestCase):
                 for result in results:
                     self.assertEqual([f["id"] for f in result["findings"]],
                                      ["site.assessment.html_metadata_unavailable"])
+                    self.assertEqual(
+                        result["findings"][0]["evidence"],
+                        [{"kind": "json_pointer", "path": "/page"}],
+                    )
 
 
 if __name__ == "__main__":
