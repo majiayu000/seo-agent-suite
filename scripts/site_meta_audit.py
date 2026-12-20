@@ -134,12 +134,16 @@ class MetaParser(HTMLParser):
             self._in_json_ld = False
 
 
+def reject_json_constant(_: str) -> None:
+    raise json.JSONDecodeError("Non-standard JSON numeric constant", "", 0)
+
+
 def json_ld_evidence(body: str) -> dict:
     evidence: dict = {"types": [], "ids": []}
     if not body.strip():
         return {**evidence, "status": "empty"}
     try:
-        value = json.loads(body)
+        value = json.loads(body, parse_constant=reject_json_constant)
     except (ValueError, RecursionError) as exc:
         # Parser diagnostics contain positions, rather than reproducing page data.
         reason = exc.msg if isinstance(exc, json.JSONDecodeError) else "JSON nesting exceeds parser limit"

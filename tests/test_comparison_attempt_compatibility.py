@@ -56,6 +56,19 @@ def composed_checkout():
         root = (Path(directory) / "suite").resolve()
         shutil.copytree(ROOT, root, ignore=shutil.ignore_patterns(
             ".git", "__pycache__", "*.pyc", "build", "dist", "*.egg-info"))
+        # Undo only the local JSON-LD decoder update in this disposable copy.
+        # Require the complete result to match the historical fixture's hash.
+        site = root / "scripts/site_meta_audit.py"
+        source = site.read_bytes()
+        helper = (
+            b"def reject_json_constant(_: str) -> None:\n"
+            b'    raise json.JSONDecodeError("Non-standard JSON numeric constant", "", 0)\n\n\n'
+        )
+        parse = b"json.loads(body, parse_constant=reject_json_constant)"
+        if source.count(helper) == 1 and source.count(parse) == 1:
+            reverted = source.replace(helper, b"", 1).replace(parse, b"json.loads(body)", 1)
+            if hashlib.sha256(reverted).hexdigest() == "f29260bf5f64399dffa6d488898e144530e74c0232fe2793dd40c84a0e332a8d":
+                site.write_bytes(reverted)
         # Primary HTTP 206 assessment changes no comparison extraction or
         # transport callable. Restore only its exact reviewed pre-patch bytes
         # before materializing historical whole-file fixtures; unknown variants
