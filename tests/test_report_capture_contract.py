@@ -120,6 +120,17 @@ class ReportCaptureContractTests(unittest.TestCase):
             )
             self.assertTrue(result["assessment"]["indexing"]["noindex"])
 
+    def test_json_ld_rejects_nonstandard_number_constants(self):
+        for number in ("NaN", "Infinity", "-Infinity", "12", '"NaN"'):
+            with self.subTest(number=number):
+                body = ('<script type="application/ld+json">'
+                        '{"@type":"Thing","sample":' + number + "}</script>")
+                valid = number in ("12", '"NaN"')
+                for result in self.run_audits(body, truncated=False):
+                    self.assertIs(result["assessment"]["json_ld_parse_valid"], valid)
+                    finding_ids = {item["id"] for item in result["findings"]}
+                    self.assertEqual("site.assessment.json_ld_parse_error" in finding_ids, not valid)
+
     def test_non_html_remains_skipped(self):
         for truncated in (False, True):
             with self.subTest(truncated=truncated):
