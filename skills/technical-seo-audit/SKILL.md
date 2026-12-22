@@ -43,6 +43,15 @@ Read `findings[]` (Confirmed/Likely/Hypothesis via `confidence`) before drafting
 - **Language variants:** only when equivalent localized pages already exist, inspect their chosen hreflang channel (HTML, HTTP headers, or sitemap), self references, reciprocal links, fully qualified URLs, language/region codes, reachable targets and canonical consistency. Do not prescribe duplicate channels or new translations for a monolingual site. See [localized-page guidance](https://developers.google.com/search/docs/specialty/international/localized-versions).
 - **Images and video:** when these matter to the requested pages, inspect informative body images as well as social previews: crawlable source URLs, relevant surrounding text, meaningful alt text, responsive loading and dimensions. Judge image purpose before flagging alt: [decorative images](https://www.w3.org/WAI/tutorials/images/decorative/) can correctly use `alt=""`. For video, inspect embed/media and thumbnail access, visible content, and matching metadata/schema. Recommend a dedicated watch page only when video search features are a stated goal and it fits the content; a supplementary product demo does not require one. See [image](https://developers.google.com/search/docs/appearance/google-images) and [video guidance](https://developers.google.com/search/docs/appearance/video).
 
+  For example, a product page can include a `<video>`, poster and media URL in
+  its initial HTML, but put the player in a closed dialog that opens on click.
+  Record **media detected** and **not visible before interaction** separately.
+  If you open the dialog and test playback, record that as a post-interaction
+  observation. Judge whether watching the video is the page's main purpose
+  from the page content, not from the existence of the player or `VideoObject`.
+  Playback or matching schema does not establish video indexing or search
+  appearance; report those as unknown unless you have separate evidence.
+
 ## Output
 
 For maintainers validating these collection workflows, see `references/browser-acceptance.md` for the optional headless fixture and public-page acceptance command. Its bounded evidence does not substitute for auditing the user's own site.
