@@ -60,7 +60,7 @@ For structured data, JSON-LD presence or valid JSON is only the first check. Use
 
 Feature status checked **2026-10-07**:
 
-- **FAQ:** Google's [May 2026 changelog](https://developers.google.com/search/updates) says FAQ rich results stopped appearing on **2026-05-07**, including the formerly eligible health/government sites. [FAQPage](https://schema.org/FAQPage) remains a schema.org type. Review useful visible answers independently; retirement alone does not require deleting content or markup. Do not substitute [QAPage](https://developers.google.com/search/docs/appearance/structured-data/qapage) on ordinary FAQ pages. [Google AI features](https://developers.google.com/search/docs/appearance/ai-features) do not require special schema markup.
+- **FAQ:** Google's [May 2026 changelog](https://developers.google.com/search/updates) says FAQ rich results stopped appearing on **2026-05-07**, including the formerly eligible health/government sites. [FAQPage](https://schema.org/FAQPage) remains a schema.org type. Review useful visible answers independently; retirement alone does not require deleting content or markup. Do not substitute [QAPage](https://developers.google.com/search/docs/appearance/structured-data/qapage) on ordinary FAQ pages. [Google AI features](https://developers.google.com/search/docs/fundamentals/ai-optimization-guide) do not require special schema markup.
 - **Courses:** [Course Info was retired](https://developers.google.com/search/blog/2025/06/simplifying-search-results); [Course list](https://developers.google.com/search/docs/appearance/structured-data/course) remains a distinct documented feature with its own requirements, including at least three courses and carousel markup. A `Course` type or valid JSON alone does not identify which feature is supported or establish eligibility. A single lesson, flashcard or video is not automatically a course list; do not delete generic semantic markup solely because Course Info ended.
 - **Datasets:** [Dataset markup](https://developers.google.com/search/docs/appearance/structured-data/dataset) serves Dataset Search. Google's [November 2025 clarification](https://developers.google.com/search/updates) separates that consumer from ordinary Google Search results. Name the consumer/profile before judging requirements; do not promise an ordinary Search rich result from valid Dataset JSON-LD.
 
@@ -84,11 +84,27 @@ For competitor/index comparisons, choose an available authorized [DataForSEO bac
 
 ### Google Generative AI Performance (Search)
 
-Checked **2026-12-15**: the authorized [Generative AI performance report (Search)](https://support.google.com/webmasters/answer/16984139?hl=en) shows **clicks, impressions and CTR** for [AI Overviews and AI Mode](https://developers.google.com/search/docs/appearance/ai-features). It excludes Search Labs experiments and the Gemini app. If the property lacks the report, mark these metrics unavailable, not zero. Do not infer them from Web totals or GA4 sessions.
+Checked **2026-12-17**: the authorized [Generative AI performance report (Search)](https://support.google.com/webmasters/answer/16984139?hl=en) shows **clicks, impressions and CTR** for [AI Overviews and AI Mode](https://developers.google.com/search/docs/fundamentals/ai-optimization-guide). It excludes Search Labs experiments and the Gemini app. If the report is missing, mark that route unavailable, not zero. Do not infer AI metrics from Web totals or GA4 sessions.
 
 Record the property, PT date window, page/country/device/date dimensions, search-type filter, preliminary status and row limits. Chart and table aggregation can differ by property or page; retain both. Export maps unavailable `~`/`-` values to zero, so preserve their UI status instead of declaring measured zeros.
 
-The report overlaps Search Console Web totals. Do not add its counts to Web totals or use either as an all-engine share-of-voice denominator. The UI/export does not establish API/MCP support, individual queries, conversions or rankings.
+**Read-only API alternative.** With existing authorization for the exact property, use [Search Analytics `query`](https://developers.google.com/webmaster-tools/v1/searchanalytics/query) (`POST https://www.googleapis.com/webmasters/v3/sites/{siteUrl}/searchAnalytics/query`; URL-encode the property identifier). Existing `webmasters.readonly` access suffices. The request body's `scope` selects the data subset, not an OAuth permission or a `searchAppearance` filter. Example for finalized Web data by page:
+
+```json
+{
+  "startDate": "2026-12-07",
+  "endDate": "2026-12-13",
+  "type": "web",
+  "scope": "generativeAi",
+  "dimensions": ["page"],
+  "aggregationType": "auto",
+  "dataState": "final"
+}
+```
+
+- [Google's API guidance](https://developers.google.com/search/blog/2026/12/search-console-api-ai-platforms) covers data from **2026-05-18**. Use `generativeAi` only with `web`, `webMultimodal` or `discover`. Keep these search types separate; Discover is not the Search report. This scope returns neither individual queries nor average position.
+- Record the requested scope. For the same property and inclusive PT date range, change only `scope` to `overall` (the default). It already includes AI results for that type. Match by dimension keys, not row order: the top rows can differ between scopes. Never add the subset to the total or use either as an all-engine share-of-voice denominator.
+- Distinguish an access error from a successful response with no rows; neither proves zero activity. API `ctr` is a fraction (0.04 = 4%); leave missing CTR unavailable. REST support alone does not establish MCP or bulk export support, conversions or rankings.
 
 ### Google Search Generative AI Control
 
@@ -123,7 +139,7 @@ For provider AI visibility samples, record platform/model, prompt set and select
 | Core Web Vitals | Public PageSpeed Insights, available CrUX | No site ownership prerequisite; check route/key/quota and field availability; separate lab/field |
 | Keyword research | DataForSEO or SE Ranking | Needs API/account |
 | Structured data | Schema Markup Validator / Rich Results Test | General vocabulary versus Google feature eligibility |
-| Google AI Search performance | Authorized GSC Generative AI performance report (Search) UI/export | AI Overviews and AI Mode clicks, impressions and CTR; overlaps Web totals; preserve unavailable values |
+| Google AI Search performance | Authorized GSC Generative AI performance report (Search) UI/export or Search Analytics API (`scope: "generativeAi"`) | AI Overviews and AI Mode clicks, impressions and CTR; overlaps Web totals; preserve unavailable values |
 | AI visibility / GEO | Authorized Bing citation report or provider prompt samples | Same-query Citation Share versus prompt-sample denominators; no global share inference |
 | Observed AI-attributed visits | Authorized GA4 native session reports | AI Assistant versus Organic Search; preserve attribution scope and unknowns |
 | Owned-site backlinks | Authorized GSC Links export; DataForSEO/Ahrefs if needed | GSC is a sample; check index scope and live/lost status |
