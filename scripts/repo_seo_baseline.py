@@ -421,13 +421,13 @@ def collect_readmes(root: Path, max_input_bytes: int | None = None) -> list[dict
                 "reason": "README candidate was found, but its contents could not be read.",
             })
             continue
-        non_empty = [line.strip() for line in lines if line.strip()]
+        first_non_empty = next((text for line in lines if (text := line.strip())), None)
         readmes.append(
             {
                 "path": str(path.relative_to(root)),
                 "line_count": len(lines),
                 "first_heading": first_readme_heading(lines),
-                "first_non_empty": non_empty[0] if non_empty else None,
+                "first_non_empty": first_non_empty,
             }
         )
     return readmes

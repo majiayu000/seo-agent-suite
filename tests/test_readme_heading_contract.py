@@ -93,6 +93,18 @@ class ReadmeHeadingContract(unittest.TestCase):
         text = '\n  ```sh  \n# ignored\n```\n  ## Title ###  \n\n'
         self.assertEqual(self.collect(text), {'path': 'README.md', 'line_count': 6, 'first_heading': '## Title ###', 'first_non_empty': '```sh'})
 
+    def test_first_nonempty_preserves_whitespace_and_heading_evidence(self):
+        for prefix in ("", "\n \t\n", "\u00a0\u2003\n", "\ufeff\n"):
+            for line in ("  prose  ", "\t中文  ", "# Title", "  ~~~"):
+                with self.subTest(prefix=prefix, line=line):
+                    text = prefix + line + "\n" + "  subsequent text  \n" * 4096
+                    row = self.collect(text)
+                    self.assertEqual(row["first_non_empty"], line.strip())
+                    self.assertEqual(row["line_count"], len(text.removeprefix("\ufeff").splitlines()))
+                    self.assertEqual(row["first_heading"], "# Title" if line == "# Title" else None)
+        for text in ("", "\n", " \t\n\u00a0\u2003", "\ufeff\n"):
+            self.assertIsNone(self.collect(text)["first_non_empty"])
+
     def test_discovery_order_and_fence_state_per_file(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
