@@ -96,6 +96,11 @@ def findings_from_site_audit(result: Mapping[str, Any]) -> list[dict[str, Any]]:
         )
         return findings
 
+    # An unavailable page produced no check observations. The collector already
+    # supplies a page_fetch_error assessment for the report envelope.
+    if page.get("status") == "unavailable":
+        return findings
+
     if result.get("capture", {}).get("scope") == "raw_response":
         return findings
     checks = result.get("checks") if isinstance(result.get("checks"), Mapping) else {}

@@ -162,7 +162,7 @@ def cmd_site_meta(args: argparse.Namespace) -> int:
         print(f"url: {result.get('url', args.url)}")
         print(f"status: {result.get('status')}")
         print(f"http_status: {page.get('http_status')}")
-        if page.get("status") == "error" and page.get("reason"):
+        if page.get("status") in {"error", "unavailable"} and page.get("reason"):
             print(f"reason: {page.get('reason')}")
         print(f"title: {result.get('title')}")
         print(f"findings: {len(result.get('findings') or [])}")

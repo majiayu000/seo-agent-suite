@@ -75,6 +75,32 @@ class CollectorLimitTests(unittest.TestCase):
             self.assertEqual(caught.exception.code, 0)
             self.assertIn(flag, out.getvalue())
 
+    def test_no_page_capture_does_not_claim_site_checks_are_missing(self):
+        for flag, reason_code, usage_key in (
+            ('--max-http-attempts', 'http_attempt_budget_exhausted', 'http_attempts'),
+            ('--max-http-body-bytes', 'http_body_budget_exhausted', 'http_body_bytes'),
+        ):
+            with self.subTest(flag=flag), patch.object(
+                socket, 'getaddrinfo', side_effect=AssertionError('zero budget must not resolve DNS')
+            ):
+                args = ['site-meta', URL, flag, '0']
+                code, report = invoke([*args, '--json'])
+                self.assertEqual(code, 1)
+                self.assertEqual(report['status'], 'error')
+                self.assertEqual(report['page']['status'], 'unavailable')
+                self.assertEqual(report['page']['reason_code'], reason_code)
+                self.assertEqual(report['execution']['completion'], 'blocked')
+                self.assertEqual(report['execution']['usage'][usage_key], 0)
+                self.assertNotIn('checks', report)
+                ids = {f['id'] for f in report['findings']}
+                self.assertIn('site.assessment.page_fetch_error', ids)
+                self.assertFalse(any(fid.startswith(('site.meta.', 'site.crawl.')) for fid in ids), ids)
+                outcomes = [row['outcome'] for row in report['comparison']['evaluations']]
+                self.assertEqual(outcomes, ['unknown'] * 5)
+                with redirect_stdout(io.StringIO()) as out:
+                    self.assertEqual(cli.main(args), 1)
+                self.assertIn('reason: ' + report['page']['reason'], out.getvalue())
+
     def test_site_direct_parity_actual_policy_and_exits(self):
         cases = ({}, {'max_http_attempts': 0}, {'max_http_attempts': 1},
                  {'max_http_body_bytes': 0}, {'max_http_body_bytes': 10},
