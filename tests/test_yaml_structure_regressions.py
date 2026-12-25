@@ -83,6 +83,43 @@ class DiscoverabilityStructureTests(unittest.TestCase):
             self.assertEqual(json.loads(result.stdout)["shipwise"]["discoverability"],
                              {"topics": ["valid-topic"], "keywords": ["valid-topic"]})
 
+    def test_compact_block_collections_are_not_keyword_strings(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "README.md").write_text("# Fixture\n", encoding="utf-8")
+            (root / "LICENSE").write_text("fixture\n", encoding="utf-8")
+            project = root / "project.yaml"
+            src = Path(__file__).resolve().parents[1] / "src"
+            cmd = [sys.executable, "-m", "seo_agent_suite", "repo-baseline", "--root", tmp,
+                   "--project-yaml", str(project), "--json"]
+            env = {**os.environ, "PATH": "", "PYTHONPATH": str(src)}
+
+            def run(entries):
+                project.write_text("discoverability:\n  keywords:\n" +
+                                   "".join("    - " + entry + "\n" for entry in entries), encoding="utf-8")
+                return subprocess.run(cmd, cwd=root, env=env, text=True, capture_output=True, timeout=10)
+
+            bad = run(["first", "type: install", "- nested", "type:", "? key", "last"])
+            self.assertEqual(bad.returncode, 1, bad.stderr)
+            evidence = json.loads(bad.stdout)
+            check = evidence["shipwise"]["checks"]["keywords"]
+            self.assertEqual(check["evidence"], ["first", None, None, None, None, "last"])
+            self.assertEqual(check["status"], "error")
+            self.assertIn("[1, 2, 3, 4]", check["reason"])
+            self.assertIn("keywords", {row.get("check") for row in evidence["errors"]})
+
+            quoted_key = run(['"quoted key": value'])
+            self.assertEqual(quoted_key.returncode, 1, quoted_key.stderr)
+            self.assertEqual(json.loads(quoted_key.stdout)["shipwise"]["checks"]["keywords"]["evidence"], [None])
+
+            good = run(["'type: install'", '"- nested"', "https://example.invalid/docs", "type:value",
+                        "-word", "?word", "first # comment: ignored", "'trailing:'"])
+            self.assertEqual(good.returncode, 0, good.stderr)
+            check = json.loads(good.stdout)["shipwise"]["checks"]["keywords"]
+            self.assertEqual(check["status"], "ok")
+            self.assertEqual(check["evidence"], ["type: install", "- nested", "https://example.invalid/docs",
+                                                 "type:value", "-word", "?word", "first", "trailing:"])
+
     def test_following_top_level_block_is_not_absorbed(self):
         self.assertEqual(self.parse(
             "discoverability:\n  primary_keyword: direct\nother:\n  primary_keyword: elsewhere\n"

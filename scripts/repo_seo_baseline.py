@@ -487,7 +487,7 @@ def decode_yaml_quoted_string(content: str) -> str:
     return ''.join(result)
 
 
-def parse_scalar(value: str) -> object:
+def parse_scalar(value: str, *, sequence_item: bool = False) -> object:
     value = value.strip()
     tag = None
     # Properties precede scalar content; quoted property/comment characters
@@ -499,7 +499,10 @@ def parse_scalar(value: str) -> object:
         value = value[match.end():]
     if tag is not None and tag not in {"!", "!!str", "!<tag:yaml.org,2002:str>"}:
         return None
-    quoted = re.fullmatch(r'''("(?:[^"\\]|\\.)*"|'(?:[^']|'')*')(?:\s+#.*)?''', value)
+    quoted_token = r'''("(?:[^"\\]|\\.)*"|'(?:[^']|'')*')'''
+    if sequence_item and re.match(quoted_token + r"[ \t]*:(?:[ \t]|$)", value):
+        return None  # A quoted mapping key, not a quoted scalar item.
+    quoted = re.fullmatch(quoted_token + r"(?:\s+#.*)?", value)
     if quoted:
         literal = quoted.group(1)
         content = literal[1:-1]
@@ -507,6 +510,11 @@ def parse_scalar(value: str) -> object:
     if quote_kind := {"'": "single", '"': "double"}.get(value[:1]):
         raise ValueError(f"unsupported or malformed {quote_kind}-quoted YAML scalar")
     value = re.split(r"(?:^|\s+)#", value, maxsplit=1)[0].rstrip()
+    # A compact block collection can start on the same line as its sequence
+    # indicator. It is not a scalar keyword. Quoted literals were handled
+    # above; a colon inside a URL or namespace is not a mapping separator.
+    if sequence_item and (re.match(r"^[?-](?:[ \t]|$)", value) or re.search(r":(?:[ \t]|$)", value)):
+        return None
     # Aliases cannot be typed without resolving the document's anchors.
     if value.startswith("*"):
         return None
@@ -556,7 +564,7 @@ def parse_shipwise_discoverability(path: Path, max_input_bytes: int | None = Non
             data.setdefault(current_list, [])
             if not isinstance(data[current_list], list):
                 raise ValueError(f"{path}: {current_list} is not a list")
-            data[current_list].append(parse_scalar(line.removeprefix("    - ")))
+            data[current_list].append(parse_scalar(line.removeprefix("    - "), sequence_item=True))
             continue
         # Only direct two-space members belong to this restricted block.
         # Reject nested mappings rather than promoting their keys.
