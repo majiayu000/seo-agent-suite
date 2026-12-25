@@ -409,6 +409,10 @@ def collect_readmes(root: Path, max_input_bytes: int | None = None) -> list[dict
             readmes.append({"path": str(path.relative_to(root)), "status": "error", "reason_code": "input_too_large", "reason": str(exc)})
             continue
         except OSError:
+            readmes.append({
+                "path": str(path.relative_to(root)), "status": "error", "reason_code": "read_error",
+                "reason": "README candidate was found, but its contents could not be read.",
+            })
             continue
         non_empty = [line.strip() for line in lines if line.strip()]
         readmes.append(
