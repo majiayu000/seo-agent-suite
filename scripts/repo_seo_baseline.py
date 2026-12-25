@@ -584,9 +584,16 @@ def check_item(ok: bool, evidence: object, reason: str = "", *, severity: str = 
 def collect_community_files(root: Path, max_input_bytes: int | None = None) -> dict:
     directories = (root, root / ".github", root / "docs")
     issue_templates = root / ".github" / "ISSUE_TEMPLATE"
+    # Keep the historical order for legacy candidates, but report the spelling
+    # actually found on disk (including on case-insensitive filesystems).
+    license_names = ("license", "license.md", "copying", "license.txt", "copying.md", "copying.txt")
+    license_paths = sorted(
+        (path.name for path in root.glob("*") if path.name.lower() in license_names and path.is_file()),
+        key=lambda name: (license_names.index(name.lower()), name),
+    )
     paths = {
         "readme": [item["path"] for item in collect_readmes(root, max_input_bytes)],
-        "license": [name for name in ["LICENSE", "LICENSE.md", "COPYING"] if (root / name).is_file()],
+        "license": license_paths,
         **{key: sorted(
             str(path.relative_to(root)) for directory in directories for path in directory.glob("*")
             if path.is_file() and path.name.lower() in {name.lower() for name in names}

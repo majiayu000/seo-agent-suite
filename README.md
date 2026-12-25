@@ -333,6 +333,9 @@ candidates or truncated robots evidence; incomplete coverage cannot prove a
 sitemap is absent. A robots 404/410 is reported as `not_configured` and does
 not by itself fail the repository audit. Community paths and issue-template
 candidates are local evidence; template usability still requires review.
+Root license candidates are regular files named LICENSE or COPYING, optionally
+ending in .md or .txt, matched case-insensitively. The report retains the
+filename as found; file presence does not identify or verify license terms.
 Automatic registry queries skip private npm packages and Cargo packages that
 cannot publish to crates.io, and do not query public npm for manifests targeting
 another registry. Explicit `--npm`/`--crate` queries remain available.
