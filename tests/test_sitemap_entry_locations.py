@@ -1,0 +1,83 @@
+"""Offline sitemap counters describe sitemap entry locations, not extension URLs."""
+
+import contextlib
+import io
+import json
+import sys
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "src"))
+from seo_agent_suite import cli
+from seo_agent_suite.paths import load_script
+
+site = load_script("site_meta_audit.py")
+NS = "http://www.sitemaps.org/schemas/sitemap/0.9"
+URL = "https://example.invalid/"
+
+
+class SitemapEntryLocationTests(unittest.TestCase):
+    def observe(self, xml, *, truncated=False):
+        def response(url, **_options):
+            if url == URL:
+                body, media = "<title>Home</title>", "text/html"
+            elif url == URL + "robots.txt":
+                body, media = "User-agent: *\nAllow: /", "text/plain"
+            elif url == URL + "sitemap.xml":
+                body, media = xml, "application/xml"
+            else:
+                self.fail("Unexpected fetch: " + url)
+            return {"status": "ok", "http_status": 200, "url": url, "body": body,
+                    "body_truncated": truncated and url.endswith("sitemap.xml"), "content_type": media}
+
+        with patch.object(site, "fetch", side_effect=response), contextlib.redirect_stdout(io.StringIO()) as out:
+            self.assertEqual(cli.main(["site-meta", URL, "--json"]), 0)
+        return json.loads(out.getvalue())["checks"]["sitemap_xml"][0]
+
+    def test_valid_image_sitemap_reports_one_page_location(self):
+        xml = (f'<urlset xmlns="{NS}" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">'
+               '<url><loc>https://example.invalid/gallery</loc>'
+               '<image:image><image:loc>https://example.invalid/a.jpg</image:loc></image:image>'
+               '<image:image><image:loc>https://example.invalid/b.jpg</image:loc></image:image>'
+               '</url></urlset>')
+        ev = self.observe(xml)["sitemap_evidence"]
+        self.assertEqual((ev["loc_count"], ev["non_absolute_loc_count"]), (1, 0))
+
+    def test_image_locations_and_foreign_entry_wrappers_do_not_count_as_pages(self):
+        xml = (f'<urlset xmlns="{NS}" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">'
+               '<url><loc>https://example.invalid/page</loc><image:image>'
+               '<image:loc>https://example.invalid/image.png</image:loc></image:image></url>'
+               '<image:url><loc>/not-an-entry</loc></image:url><loc>/orphan</loc></urlset>')
+        item = self.observe(xml)
+        ev = item["sitemap_evidence"]
+        self.assertTrue(item["present"])
+        self.assertTrue(ev["well_formed"])
+        self.assertEqual((ev["loc_count"], ev["non_absolute_loc_count"]), (1, 0))
+
+    def test_sitemap_index_locations_require_matching_parent_and_namespace(self):
+        xml = (f'<s:sitemapindex xmlns:s="{NS}" xmlns:x="urn:extension">'
+               '<s:sitemap><s:loc>/relative.xml</s:loc><x:loc>/ignored.xml</x:loc></s:sitemap>'
+               '<s:url><s:loc>/page</s:loc></s:url></s:sitemapindex>')
+        ev = self.observe(xml)["sitemap_evidence"]
+        self.assertEqual((ev["loc_count"], ev["non_absolute_loc_count"]), (1, 1))
+
+    def test_namespace_less_partial_sample_counts_only_closed_entry_locations(self):
+        xml = ('<urlset><url><loc>https://example.invalid/one</loc></url>'
+               '<url><extra><loc>/nested</loc></extra><loc>https://example.invalid/unfinished')
+        ev = self.observe(xml, truncated=True)["sitemap_evidence"]
+        self.assertEqual(ev["scope"], "sample")
+        self.assertIsNone(ev["well_formed"])
+        self.assertEqual((ev["loc_count"], ev["non_absolute_loc_count"]), (1, 0))
+
+    def test_foreign_root_has_no_sitemap_entry_locations(self):
+        xml = '<urlset xmlns="urn:extension"><url><loc>/unrelated</loc></url></urlset>'
+        item = self.observe(xml)
+        self.assertFalse(item["present"])
+        ev = item["sitemap_evidence"]
+        self.assertEqual((ev["loc_count"], ev["non_absolute_loc_count"]), (0, 0))
+
+
+if __name__ == "__main__":
+    unittest.main()
