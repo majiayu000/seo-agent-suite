@@ -56,14 +56,14 @@ def composed_checkout():
         root = (Path(directory) / "suite").resolve()
         shutil.copytree(ROOT, root, ignore=shutil.ignore_patterns(
             ".git", "__pycache__", "*.pyc", "build", "dist", "*.egg-info"))
-        # Restore the reviewed pre-sitemap collector only in historical probes.
-        # Unknown source must still fail the existing whole-file checks.
+        # Undo only exact known collector revisions to materialize historical probes.
+        # Runtime recognition and the frozen whole-file checks remain unchanged.
         site = root / "scripts/site_meta_audit.py"
-        sitemap_fixture = "sitemap-entry-locations.json"
         fixture_dir = ROOT / "tests/fixtures/comparison_metadata"
-        sitemap_entry, = json.loads((fixture_dir / sitemap_fixture).read_text())
-        if hashlib.sha256(site.read_bytes()).hexdigest() == sitemap_entry["after_sha256"]:
-            apply_body_fixture(root, reverse=True, filename=sitemap_fixture)
+        for filename in ("robots-directive-scope.json", "sitemap-entry-locations.json"):
+            entry, = json.loads((fixture_dir / filename).read_text())
+            if hashlib.sha256(site.read_bytes()).hexdigest() == entry["after_sha256"]:
+                apply_body_fixture(root, reverse=True, filename=filename)
         # Undo only the local JSON-LD decoder update in this disposable copy.
         # Require the complete result to match the historical fixture's hash.
         source = site.read_bytes()

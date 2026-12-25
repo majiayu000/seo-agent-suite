@@ -486,20 +486,26 @@ def resource_present(item: dict, filename: str, evidence: dict | None = None) ->
     return True, ""
 
 
+def has_noindex_directive(clause: str) -> bool:
+    # A parameter value (e.g. max-image-preview: none) is not a standalone rule.
+    return ":" not in clause and not {"noindex", "none"}.isdisjoint(clause.split())
+
+
 def indexing_evidence(parser: MetaParser | None, page: dict) -> dict:
     evidence = [{"source": "meta", "value": item.get("content", "")} for item in (parser.meta if parser is not None else [])
                 if item.get("location") == "head" and item.get("name", "").lower() in {"robots", "googlebot"}]
-    noindex = any(set(re.split(r"[\s,]+", item["value"].lower())) & {"noindex", "none"} for item in evidence)
+    noindex = any(has_noindex_directive(clause) for item in evidence
+                  for clause in item["value"].lower().split(","))
     for header in page.get("x_robots_tag", []):
         scope = ""
         for part in header.lower().split(","):
             prefix, separator, value = part.strip().partition(":")
-            # These are parameterized directives, not crawler scopes.
-            if separator and prefix in {"unavailable_after", "max-snippet", "max-image-preview", "max-video-preview"}:
-                continue
-            if separator and re.fullmatch(r"[a-z_-]+", prefix.strip()):
-                scope, part = prefix.strip(), value
-            if scope in {"", "googlebot"} and set(part.strip().split()) & {"noindex", "none"}:
+            prefix = prefix.strip()
+            # A named crawler owns subsequent comma-separated rules in this header.
+            if (separator and prefix not in {"unavailable_after", "max-snippet", "max-image-preview", "max-video-preview"}
+                    and re.fullmatch(r"[a-z0-9._-]+", prefix)):
+                scope, part = prefix, value
+            if scope in {"", "googlebot"} and has_noindex_directive(part):
                 noindex = True
         evidence.append({"source": "x_robots_tag", "value": header})
     return {"crawler": "Googlebot", "noindex": True if noindex else None if parser is None or page.get("body_truncated") or page.get("http_status") == 206 else False,
