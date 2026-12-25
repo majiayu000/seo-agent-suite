@@ -37,6 +37,35 @@ class NpmVersionAttributionTests(unittest.TestCase):
             self.assertEqual(code, 0)
             return json.loads(out.getvalue())["registry"]["npm"], len(calls)
 
+    def test_public_registry_endpoint_spellings_are_eligible(self):
+        for registry in ("https://registry.npmjs.org/", "https://REGISTRY.NPMJS.ORG",
+                         "https://registry.npmjs.org:443/", "HTTPS://Registry.Npmjs.Org:0443/"):
+            with self.subTest(registry=registry):
+                rows, calls = self.audit([("package", {
+                    "version": "2.0.0", "publishConfig": {"registry": registry},
+                })])
+                self.assertEqual(calls, 1)
+                self.assertIs(rows["demo"]["version_matches"], True)
+
+        # Same-name manifests at equivalent endpoints participate in ambiguity.
+        rows, calls = self.audit([
+            ("one", {"version": "2.0.0"}),
+            ("two", {"version": "1.0.0", "publishConfig": {"registry": "https://REGISTRY.NPMJS.ORG:443/"}}),
+        ])
+        self.assertEqual(calls, 1)
+        self.assertIsNone(rows["demo"]["local_version"])
+        self.assertNotIn("version_matches", rows["demo"])
+
+    def test_other_registry_endpoints_are_still_excluded(self):
+        for registry in ("http://registry.npmjs.org", "https://registry.npmjs.org:8443/",
+                         "https://registry.npmjs.org/project", "https://registry.npmjs.org/?project=one",
+                         "https://registry.npmjs.org.example/", "https://user@registry.npmjs.org/",
+                         "https://registry.npmjs.org:bad/", 7):
+            with self.subTest(registry=registry):
+                self.assertEqual(self.audit([("package", {
+                    "version": "2.0.0", "publishConfig": {"registry": registry},
+                })]), ({}, 0))
+
     def test_ineligible_versions_cannot_win_by_path_order(self):
         for hidden in ({"private": True}, {"publishConfig": {"registry": "https://other.invalid/"}}):
             for version, matches in (("2.0.0", True), ("3.0.0", False)):

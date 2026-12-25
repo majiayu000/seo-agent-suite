@@ -805,6 +805,19 @@ def repository_identity(value: object) -> str | None:
         return None
 
 
+def uses_public_npm_registry(value: object) -> bool:
+    """The implicit registry and equivalent public HTTPS root are eligible."""
+    if value is None:
+        return True
+    endpoint = normalize_homepage(value)
+    if not endpoint:
+        return False
+    parsed = urllib.parse.urlsplit(endpoint)
+    return (parsed.scheme == "https" and parsed.hostname == "registry.npmjs.org"
+            and parsed.port in (None, 443) and parsed.username is None
+            and parsed.password is None and not parsed.path and not parsed.query)
+
+
 def npm_query_versions(manifests: list[dict], explicit_names: list[str]) -> dict[str, str | None]:
     """Choose one comparable version, using the same scope that admitted the name."""
     public: dict[str, list] = {name: [] for name in explicit_names}
@@ -815,7 +828,7 @@ def npm_query_versions(manifests: list[dict], explicit_names: list[str]) -> dict
             continue
         config = item.get("publishConfig")
         registry = config.get("registry") if isinstance(config, dict) else None
-        if not item.get("private") and (registry is None or normalize_homepage(registry) == "https://registry.npmjs.org"):
+        if not item.get("private") and uses_public_npm_registry(registry):
             public.setdefault(name, []).append(item.get("version"))
         elif name in explicit_names:
             explicit_only.setdefault(name, []).append(item.get("version"))
