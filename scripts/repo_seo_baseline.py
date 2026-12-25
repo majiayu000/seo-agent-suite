@@ -193,7 +193,12 @@ def should_check_site_resources(url: str) -> bool:
         "pypi.org",
         "www.pypi.org",
     }
-    return parsed.netloc.lower() not in registry_or_repo_hosts
+    # An explicit default port denotes the same origin. Strip only that port;
+    # keep nondefault authorities distinct and leave the stored URL unchanged.
+    authority = parsed.netloc.lower()
+    if parsed.port is not None and parsed.port == {"http": 80, "https": 443}.get(parsed.scheme):
+        authority = authority.rsplit(":", 1)[0]
+    return authority not in registry_or_repo_hosts
 
 
 def site_resource_checks(homepage: str) -> dict:
