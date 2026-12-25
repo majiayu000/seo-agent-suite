@@ -291,7 +291,7 @@ def collect_manifests(root: Path, max_input_bytes: int | None = None) -> dict:
         if cargo_error:
             manifests["errors"].append({**cargo_error, "path": str(cargo.relative_to(root))})
             manifests["cargo"] = {"path": "Cargo.toml", "status": "error", "reason": cargo_error["reason"]}
-    if cargo_data:
+    if cargo_data is not None:
         package = cargo_data.get("package", {})
         if not isinstance(package, dict):
             error = {"path": "Cargo.toml", "status": "error", "reason": "package must be a TOML table"}
@@ -352,7 +352,7 @@ def collect_manifests(root: Path, max_input_bytes: int | None = None) -> dict:
         if pyproject_error:
             manifests["errors"].append({**pyproject_error, "path": str(pyproject.relative_to(root))})
             manifests["python"] = {"path": "pyproject.toml", "status": "error", "reason": pyproject_error["reason"]}
-    if pyproject_data:
+    if pyproject_data is not None:
         project = pyproject_data.get("project", {})
         if not isinstance(project, dict):
             error = {"path": "pyproject.toml", "status": "error", "reason": "project must be a TOML table"}
