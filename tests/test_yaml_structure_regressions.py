@@ -1,5 +1,8 @@
 """Offline regressions for the supported Shipwise block grammar."""
 
+import json
+import os
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -34,6 +37,51 @@ class DiscoverabilityStructureTests(unittest.TestCase):
         for text in variants:
             with self.subTest(text=text):
                 self.assertEqual(self.parse(text), expected)
+
+    def test_repeated_direct_fields_are_errors_even_when_values_agree(self):
+        for fields, duplicate_line in (
+            ("  description: first\n  description: second\n", 3),
+            ("  description : same\n  # keep the original line number\n  description: same\n", 4),
+            ("  topics: []\n  topics:\n    - new-topic\n", 3),
+            ("  keywords:\n    - first\n  keywords: replacement\n", 4),
+        ):
+            with self.subTest(fields=fields):
+                with self.assertRaisesRegex(ValueError, f"duplicate discoverability key at line {duplicate_line}$"):
+                    self.parse("discoverability:\n" + fields)
+
+    def test_package_cli_does_not_certify_a_replaced_topics_list(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "README.md").write_text("# Synthetic project\n", encoding="utf-8")
+            (root / "LICENSE").write_text("Synthetic fixture\n", encoding="utf-8")
+            yaml = root / "project.yaml"
+            src = Path(__file__).resolve().parents[1] / "src"
+            cmd = [sys.executable, "-m", "seo_agent_suite", "repo-baseline", "--root", str(root),
+                   "--project-yaml", str(yaml), "--json"]
+            env = {**os.environ, "PATH": "", "PYTHONPATH": str(src)}
+            invalid = "  topics:\n    - INVALID TOPIC\n"
+            valid = "  topics:\n    - valid-topic\n"
+
+            def run(fields, *options):
+                yaml.write_text("discoverability:\n" + fields, encoding="utf-8")
+                return subprocess.run(cmd + list(options), cwd=root, env=env, capture_output=True,
+                                      text=True, timeout=10)
+
+            for options in ((), ("--max-input-bytes", "1024")):
+                with self.subTest(options=options):
+                    result = run(invalid + valid, *options)
+                    self.assertEqual(result.returncode, 2, result.stdout)
+                    self.assertEqual(result.stdout, "")
+                    self.assertIn("duplicate discoverability key at line 4", result.stderr)
+                    self.assertNotIn("INVALID TOPIC", result.stderr)
+
+            result = run(invalid)
+            self.assertEqual(result.returncode, 1, result.stderr)
+            self.assertIn("topics_format", {e["check"] for e in json.loads(result.stdout)["errors"]})
+            result = run(valid + "  keywords:\n    - valid-topic\n")
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(json.loads(result.stdout)["shipwise"]["discoverability"],
+                             {"topics": ["valid-topic"], "keywords": ["valid-topic"]})
 
     def test_following_top_level_block_is_not_absorbed(self):
         self.assertEqual(self.parse(

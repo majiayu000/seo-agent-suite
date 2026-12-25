@@ -536,7 +536,7 @@ def parse_shipwise_discoverability(path: Path, max_input_bytes: int | None = Non
     current_list: str | None = None
     data: dict[str, object] = {}
 
-    for line in lines:
+    for line_number, line in enumerate(lines, start=1):
         if not line.strip() or line.lstrip().startswith("#"):
             continue
         if not in_block:
@@ -559,6 +559,9 @@ def parse_shipwise_discoverability(path: Path, max_input_bytes: int | None = Non
         if indentation != 2 or line[2:].startswith("\t") or ":" not in line:
             raise ValueError(f"{path}: unsupported discoverability line")
         key, raw_value = line.strip().split(":", 1)
+        key = key.rstrip(" \t")
+        if key in data:
+            raise ValueError(f"{path}: duplicate discoverability key at line {line_number}")
         empty_header = not raw_value.strip() or raw_value.lstrip().startswith("#")
         value = [] if empty_header else parse_scalar(raw_value)
         data[key] = value
