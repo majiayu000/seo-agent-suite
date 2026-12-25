@@ -805,6 +805,29 @@ def repository_identity(value: object) -> str | None:
         return None
 
 
+def npm_query_versions(manifests: list[dict], explicit_names: list[str]) -> dict[str, str | None]:
+    """Choose one comparable version, using the same scope that admitted the name."""
+    public: dict[str, list] = {name: [] for name in explicit_names}
+    explicit_only: dict[str, list] = {}
+    for item in manifests:
+        name = item.get("name")
+        if item.get("status") == "error" or not isinstance(name, str) or not name:
+            continue
+        config = item.get("publishConfig")
+        registry = config.get("registry") if isinstance(config, dict) else None
+        if not item.get("private") and (registry is None or normalize_homepage(registry) == "https://registry.npmjs.org"):
+            public.setdefault(name, []).append(item.get("version"))
+        elif name in explicit_names:
+            explicit_only.setdefault(name, []).append(item.get("version"))
+
+    result = {}
+    for name, versions in public.items():
+        candidates = versions or explicit_only.get(name, [])
+        first = candidates[0] if candidates else None
+        result[name] = first if isinstance(first, str) and all(v == first for v in candidates) else None
+    return result
+
+
 def npm_registry_check(name: str, local_version: object = None, expected_repository: object = None, *, cwd: Path | None = None) -> dict:
     result = run_cmd(["npm", "view", "--json", "--registry", "https://registry.npmjs.org", "--", name], cwd=cwd)
     result.update({"registry": "npmjs.org", "local_version": local_version,
@@ -923,15 +946,7 @@ def main() -> int:
             elif name not in names:
                 names.append(name)
 
-    for item in manifests.get("npm", []):
-        publish_config = item.get("publishConfig") if isinstance(item, dict) else None
-        registry = publish_config.get("registry") if isinstance(publish_config, dict) else None
-        if (
-            isinstance(item, dict) and item.get("status") != "error"
-            and (registry is None or normalize_homepage(registry) == "https://registry.npmjs.org")
-            and not item.get("private") and item.get("name") and item["name"] not in npm_packages
-        ):
-            npm_packages.append(item["name"])
+    npm_versions = npm_query_versions(manifests["npm"], npm_packages)
     cargo_packages = [item for item in [manifests.get("cargo"), *manifests.get("cargo_members", [])] if isinstance(item, dict)]
     for cargo in cargo_packages:
         publish = cargo.get("publish")
@@ -969,7 +984,7 @@ def main() -> int:
         "manifests": manifests,
         "readmes": collect_readmes(root, args.max_input_bytes),
         "registry": {
-            "npm": {pkg: npm_registry_check(pkg, next((item.get("version") for item in manifests["npm"] if item.get("name") == pkg), None), expected_repository, cwd=root) for pkg in npm_packages},
+            "npm": {pkg: npm_registry_check(pkg, version, expected_repository, cwd=root) for pkg, version in npm_versions.items()},
             "crates": {crate: crate_registry_check(crate, next((item.get("version") for item in cargo_packages if item.get("name") == crate), None), expected_repository) for crate in crate_names},
         },
         "site": site,
@@ -986,7 +1001,7 @@ def main() -> int:
         print(json.dumps(evidence, indent=2, sort_keys=True))
     else:
         print(f"root: {root}")
-        print(f"npm packages: {', '.join(npm_packages) or 'none'}")
+        print(f"npm packages: {', '.join(npm_versions) or 'none'}")
         print(f"crates: {', '.join(crate_names) or 'none'}")
         print(f"homepages: {', '.join(site) or 'none'}")
         sys.stdout.write(f"status: {evidence['status']}\n")
