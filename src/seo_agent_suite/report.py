@@ -127,6 +127,17 @@ def findings_from_site_audit(result: Mapping[str, Any]) -> list[dict[str, Any]]:
             continue
         resource_key = {"has_robots_txt": "robots_txt", "has_sitemap_xml": "sitemap_xml"}.get(key)
         resources = checks.get(resource_key) if resource_key else None
+        discovery = checks.get("sitemap_discovery")
+        if (key == "has_sitemap_xml" and not present and isinstance(discovery, Mapping)
+                and discovery.get("complete") is False):
+            findings.append(make_finding(
+                id=f"{fid}.unknown", title=f"Cannot determine {label} availability",
+                severity="info", confidence="hypothesis", surface=surface,
+                status="unknown", detail="Sitemap discovery was incomplete; checked candidates cannot establish absence.",
+                evidence=[{"kind": "json_pointer", "path": "/checks/sitemap_discovery"},
+                          {"kind": "json_pointer", "path": "/checks/sitemap_xml"}],
+            ))
+            continue
         if not present and isinstance(resources, list) and resources:
             confirmed_missing = all(
                 item.get("http_status") in {404, 410} for item in resources
