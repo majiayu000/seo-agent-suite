@@ -252,17 +252,19 @@ def collect_manifests(root: Path, max_input_bytes: int | None = None) -> dict:
     manifests: dict[str, object] = {"npm": [], "cargo": None, "python": None, "errors": []}
 
     for path in sorted(root.glob("**/package.json")):
-        if "node_modules" in path.parts:
+        relative = path.relative_to(root)
+        # Ancestors outside the selected package are not part of the audit.
+        if root.name == "node_modules" or "node_modules" in relative.parts:
             continue
         data, json_error = read_json(path, max_input_bytes)
         if json_error:
-            manifests["errors"].append({**json_error, "path": str(path.relative_to(root))})
+            manifests["errors"].append({**json_error, "path": str(relative)})
             continue
         name_error = (
-            registry_name_error(data["name"], "npm", str(path.relative_to(root))) if "name" in data else None
+            registry_name_error(data["name"], "npm", str(relative)) if "name" in data else None
         )
         manifest = {
-            "path": str(path.relative_to(root)),
+            "path": str(relative),
             "name": data.get("name"),
             "version": data.get("version"),
             "private": data.get("private") is True,
