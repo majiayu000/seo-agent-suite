@@ -1,0 +1,59 @@
+[
+  {
+    "path": "scripts/site_meta_audit.py",
+    "before_sha256": "4b342404a83bdc179c921384712d517442f4ac212d45f8440fc29910569949d7",
+    "after_sha256": "2dabb9c16746b4c9798af46bf185ba1efbaf9336590c0de81fc371188697dec5",
+    "hunks": [
+      {
+        "before_start": 486,
+        "after_start": 486,
+        "before": [
+          "\n",
+          "\n",
+          "def indexing_evidence(parser: MetaParser | None, page: dict) -> dict:\n",
+          "    evidence = [{\"source\": \"meta\", \"value\": item.get(\"content\", \"\")} for item in (parser.meta if parser is not None else [])\n",
+          "                if item.get(\"location\") == \"head\" and item.get(\"name\", \"\").lower() in {\"robots\", \"googlebot\"}]\n",
+          "    noindex = any(set(re.split(r\"[\\s,]+\", item[\"value\"].lower())) & {\"noindex\", \"none\"} for item in evidence)\n",
+          "    for header in page.get(\"x_robots_tag\", []):\n",
+          "        scope = \"\"\n",
+          "        for part in header.lower().split(\",\"):\n",
+          "            prefix, separator, value = part.strip().partition(\":\")\n",
+          "            # These are parameterized directives, not crawler scopes.\n",
+          "            if separator and prefix in {\"unavailable_after\", \"max-snippet\", \"max-image-preview\", \"max-video-preview\"}:\n",
+          "                continue\n",
+          "            if separator and re.fullmatch(r\"[a-z_-]+\", prefix.strip()):\n",
+          "                scope, part = prefix.strip(), value\n",
+          "            if scope in {\"\", \"googlebot\"} and set(part.strip().split()) & {\"noindex\", \"none\"}:\n",
+          "                noindex = True\n",
+          "        evidence.append({\"source\": \"x_robots_tag\", \"value\": header})\n"
+        ],
+        "after": [
+          "\n",
+          "\n",
+          "def has_noindex_directive(clause: str) -> bool:\n",
+          "    # A parameter value (e.g. max-image-preview: none) is not a standalone rule.\n",
+          "    return \":\" not in clause and not {\"noindex\", \"none\"}.isdisjoint(clause.split())\n",
+          "\n",
+          "\n",
+          "def indexing_evidence(parser: MetaParser | None, page: dict) -> dict:\n",
+          "    evidence = [{\"source\": \"meta\", \"value\": item.get(\"content\", \"\")} for item in (parser.meta if parser is not None else [])\n",
+          "                if item.get(\"location\") == \"head\" and item.get(\"name\", \"\").lower() in {\"robots\", \"googlebot\"}]\n",
+          "    noindex = any(has_noindex_directive(clause) for item in evidence\n",
+          "                  for clause in item[\"value\"].lower().split(\",\"))\n",
+          "    for header in page.get(\"x_robots_tag\", []):\n",
+          "        scope = \"\"\n",
+          "        for part in header.lower().split(\",\"):\n",
+          "            prefix, separator, value = part.strip().partition(\":\")\n",
+          "            prefix = prefix.strip()\n",
+          "            # A named crawler owns subsequent comma-separated rules in this header.\n",
+          "            if (separator and prefix not in {\"unavailable_after\", \"max-snippet\", \"max-image-preview\", \"max-video-preview\"}\n",
+          "                    and re.fullmatch(r\"[a-z0-9._-]+\", prefix)):\n",
+          "                scope, part = prefix, value\n",
+          "            if scope in {\"\", \"googlebot\"} and has_noindex_directive(part):\n",
+          "                noindex = True\n",
+          "        evidence.append({\"source\": \"x_robots_tag\", \"value\": header})\n"
+        ]
+      }
+    ]
+  }
+]

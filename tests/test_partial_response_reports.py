@@ -244,6 +244,44 @@ class PartialResponseReportTests(unittest.TestCase):
                     self.assertEqual(result["json_ld"][0]["status"], "parsed")
                     self.assertIn("canonical_unknown", {f["code"] for f in result["findings"] if "code" in f})
 
+    def test_image_preview_value_is_not_a_meta_noindex_directive(self):
+        for status, policy, expected in ((200, "max-image-preview: none", False),
+                                         (206, "max-image-preview: none", None),
+                                         (200, "max-image-preview: none, noindex", True),
+                                         (200, "none", True)):
+            with self.subTest(status=status, policy=policy):
+                body = f'<head><meta name="robots" content="{policy}"></head>'.encode()
+                raw, wrapped = self.collect(body, proxied=False, status=status)
+                for report in (raw, *wrapped):
+                    self.assertIs(report["assessment"]["indexing"]["noindex"], expected)
+                    self.assertEqual("noindex_declared" in {f.get("code") for f in report["findings"]},
+                                     expected is True)
+
+    def test_robot_header_scope_is_not_inferred_from_the_directive_alone(self):
+        cases = (
+            (200, ["googlebot: max-image-preview: none"], False),
+            (206, ["googlebot: max-image-preview: none"], None),
+            (200, ["googlebot: max-image-preview: none, noindex"], True),
+            (200, ["max-image-preview : none, noindex"], True),
+            (200, ["360Spider: noindex"], False),
+            (200, ["example.bot2: follow, none"], False),
+            (206, ["360Spider: noindex"], None),
+            (200, ["360Spider: noindex, Googlebot: none"], True),
+            (200, ["360Spider: noindex", "noindex"], True),
+            (200, ["max-snippet: 0, noindex"], True),
+        )
+        for status, values, expected in cases:
+            with self.subTest(status=status, values=values):
+                headers = tuple("X-Robots-Tag: " + value for value in values)
+                raw, wrapped = self.collect(ALL_HTML, proxied=False, status=status, headers=headers)
+                for report in (raw, *wrapped):
+                    indexing = report["assessment"]["indexing"]
+                    self.assertIs(indexing["noindex"], expected)
+                    self.assertEqual(indexing["indexed"], "unknown")
+                    self.assertEqual(report["page"]["x_robots_tag"], values)
+                    self.assertEqual("noindex_declared" in {f.get("code") for f in report["findings"]},
+                                     expected is True)
+
     def test_observed_noindex_remains_confirmed_on_a_206(self):
         cases = (
             (b'<head><meta name="robots" content="noindex,follow"></head>', (), "meta"),
