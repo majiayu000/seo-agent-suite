@@ -57,7 +57,7 @@ class ReadmeReadErrorTests(unittest.TestCase):
                         self.assertNotIn("repo.readme.missing", ids)
                         self.assertNotIn("repo.community.readme.missing", ids)
                         if sibling:
-                            self.assertEqual(rows["docs/README.md"]["first_heading"], "# Available")
+                            self.assertEqual(rows[str(Path("docs") / "README.md")]["first_heading"], "# Available")
 
     def test_absent_candidate_still_reports_missing(self):
         with tempfile.TemporaryDirectory() as tmp:
