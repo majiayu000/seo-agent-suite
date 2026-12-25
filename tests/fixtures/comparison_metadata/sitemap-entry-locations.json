@@ -1,0 +1,80 @@
+[
+  {
+    "path": "scripts/site_meta_audit.py",
+    "before_sha256": "578d2cb2f289b2706006eeb76cd0a4c06776aac77857f300ddd745734edd32fa",
+    "after_sha256": "4b342404a83bdc179c921384712d517442f4ac212d45f8440fc29910569949d7",
+    "hunks": [
+      {
+        "before_start": 424,
+        "after_start": 424,
+        "before": [
+          "        return {**evidence, \"scope\": \"unsupported_encoding\", \"well_formed\": None}\n",
+          "    parser = ElementTree.XMLPullParser(events=(\"start\", \"end\"))\n",
+          "    try:\n",
+          "        parser.feed(str(item.get(\"body\") or \"\").strip())\n"
+        ],
+        "after": [
+          "        return {**evidence, \"scope\": \"unsupported_encoding\", \"well_formed\": None}\n",
+          "    parser = ElementTree.XMLPullParser(events=(\"start\", \"end\"))\n",
+          "    path: list[str] = []\n",
+          "    entry_loc_path: list[str] | None = None\n",
+          "    try:\n",
+          "        parser.feed(str(item.get(\"body\") or \"\").strip())\n"
+        ]
+      },
+      {
+        "before_start": 429,
+        "after_start": 431,
+        "before": [
+          "            parser.close()\n",
+          "        for event, element in parser.read_events():\n",
+          "            if event == \"start\" and evidence[\"root\"] is None:\n",
+          "                namespace, _, root = element.tag.rpartition(\"}\")\n",
+          "                evidence[\"root\"] = root\n",
+          "                evidence[\"namespace\"] = namespace.lstrip(\"{\") or None\n",
+          "                evidence[\"expected_namespace\"] = evidence[\"namespace\"] == \"http://www.sitemaps.org/schemas/sitemap/0.9\"\n",
+          "            if event == \"end\" and element.tag.rsplit(\"}\", 1)[-1] == \"loc\":\n",
+          "                evidence[\"loc_count\"] += 1\n",
+          "                try:\n"
+        ],
+        "after": [
+          "            parser.close()\n",
+          "        for event, element in parser.read_events():\n",
+          "            if event == \"start\":\n",
+          "                path.append(element.tag)\n",
+          "                if len(path) == 1:\n",
+          "                    namespace, _, root = element.tag.rpartition(\"}\")\n",
+          "                    evidence[\"root\"] = root\n",
+          "                    evidence[\"namespace\"] = namespace.lstrip(\"{\") or None\n",
+          "                    evidence[\"expected_namespace\"] = evidence[\"namespace\"] == \"http://www.sitemaps.org/schemas/sitemap/0.9\"\n",
+          "                    entry = {\"urlset\": \"url\", \"sitemapindex\": \"sitemap\"}.get(root)\n",
+          "                    if entry and (not namespace or evidence[\"expected_namespace\"]):\n",
+          "                        prefix = namespace + \"}\" if namespace else \"\"\n",
+          "                        entry_loc_path = [element.tag, prefix + entry, prefix + \"loc\"]\n",
+          "                continue\n",
+          "            # Extension URLs (e.g. image:loc) are not primary sitemap locations.\n",
+          "            if path == entry_loc_path:\n",
+          "                evidence[\"loc_count\"] += 1\n",
+          "                try:\n"
+        ]
+      },
+      {
+        "before_start": 443,
+        "after_start": 453,
+        "before": [
+          "                if not absolute:\n",
+          "                    evidence[\"non_absolute_loc_count\"] += 1\n",
+          "        if not truncated:\n",
+          "            evidence[\"well_formed\"] = True\n"
+        ],
+        "after": [
+          "                if not absolute:\n",
+          "                    evidence[\"non_absolute_loc_count\"] += 1\n",
+          "            path.pop()\n",
+          "        if not truncated:\n",
+          "            evidence[\"well_formed\"] = True\n"
+        ]
+      }
+    ]
+  }
+]

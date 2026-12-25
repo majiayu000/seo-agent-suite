@@ -424,17 +424,27 @@ def sitemap_evidence(item: dict) -> dict:
     if encoded_resource(item):
         return {**evidence, "scope": "unsupported_encoding", "well_formed": None}
     parser = ElementTree.XMLPullParser(events=("start", "end"))
+    path: list[str] = []
+    entry_loc_path: list[str] | None = None
     try:
         parser.feed(str(item.get("body") or "").strip())
         if not truncated:
             parser.close()
         for event, element in parser.read_events():
-            if event == "start" and evidence["root"] is None:
-                namespace, _, root = element.tag.rpartition("}")
-                evidence["root"] = root
-                evidence["namespace"] = namespace.lstrip("{") or None
-                evidence["expected_namespace"] = evidence["namespace"] == "http://www.sitemaps.org/schemas/sitemap/0.9"
-            if event == "end" and element.tag.rsplit("}", 1)[-1] == "loc":
+            if event == "start":
+                path.append(element.tag)
+                if len(path) == 1:
+                    namespace, _, root = element.tag.rpartition("}")
+                    evidence["root"] = root
+                    evidence["namespace"] = namespace.lstrip("{") or None
+                    evidence["expected_namespace"] = evidence["namespace"] == "http://www.sitemaps.org/schemas/sitemap/0.9"
+                    entry = {"urlset": "url", "sitemapindex": "sitemap"}.get(root)
+                    if entry and (not namespace or evidence["expected_namespace"]):
+                        prefix = namespace + "}" if namespace else ""
+                        entry_loc_path = [element.tag, prefix + entry, prefix + "loc"]
+                continue
+            # Extension URLs (e.g. image:loc) are not primary sitemap locations.
+            if path == entry_loc_path:
                 evidence["loc_count"] += 1
                 try:
                     location = urllib.parse.urlsplit((element.text or "").strip())
@@ -443,6 +453,7 @@ def sitemap_evidence(item: dict) -> dict:
                     absolute = False
                 if not absolute:
                     evidence["non_absolute_loc_count"] += 1
+            path.pop()
         if not truncated:
             evidence["well_formed"] = True
     except ElementTree.ParseError as exc:
