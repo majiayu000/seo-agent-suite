@@ -649,6 +649,11 @@ def evaluate_shipwise_project(root: Path, project_yaml: Path, max_input_bytes: i
     primary_keyword = text_fields["primary_keyword"].strip()
     description = text_fields["description"].strip()
 
+    if "social_image_set" in discoverability and not isinstance(discoverability["social_image_set"], bool):
+        type_errors["social_image_set"] = check_item(
+            False, discoverability["social_image_set"], "discoverability.social_image_set must be a boolean"
+        )
+
     for field, value in (("topics", topics), ("keywords", keywords)):
         if field in discoverability and not isinstance(value, list):
             type_errors[field] = check_item(False, None, f"discoverability.{field} must be a list")
