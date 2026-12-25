@@ -339,6 +339,10 @@ filename as found; file presence does not identify or verify license terms.
 Automatic registry queries skip private npm packages and Cargo packages that
 cannot publish to crates.io, and do not query public npm for manifests targeting
 another registry. Explicit `--npm`/`--crate` queries remain available.
+For npm, the reported local version comes from manifests eligible for public
+npm. If none are eligible, an explicit query can use same-name local manifests.
+Conflicting or missing versions leave `local_version` null and omit
+`version_matches`; the registry's observed version remains available.
 Workspace metadata is collected with
 `--locked --offline`; unavailable dependencies or metadata are reported rather
 than modifying the audited project's lockfile. Crate identity and published
