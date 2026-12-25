@@ -1,0 +1,37 @@
+[
+  {
+    "path": "scripts/site_meta_audit.py",
+    "before_sha256": "2dabb9c16746b4c9798af46bf185ba1efbaf9336590c0de81fc371188697dec5",
+    "after_sha256": "24b632eeabda134f6f1d922615d85c7f5dc5375a05fb602a96a3fc904177c7a3",
+    "hunks": [
+      {
+        "before_start": 377,
+        "after_start": 377,
+        "before": [],
+        "after": [
+          "    robots_unavailable = False\n"
+        ]
+      },
+      {
+        "before_start": 379,
+        "after_start": 380,
+        "before": [],
+        "after": [
+          "            # Only an explicit not-found response rules out declarations here.\n",
+          "            if item.get(\"http_status\") not in {404, 410}:\n",
+          "                robots_unavailable = True\n"
+        ]
+      },
+      {
+        "before_start": 402,
+        "after_start": 406,
+        "before": [
+          "    robots_unavailable = (budget is not None or body_budget is not None) and any(\n",
+          "        item.get(\"status\") != \"ok\" and item.get(\"http_status\") not in {404, 410} for item in robots\n",
+          "    )\n"
+        ],
+        "after": []
+      }
+    ]
+  }
+]

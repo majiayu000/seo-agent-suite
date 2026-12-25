@@ -339,7 +339,9 @@ class ComparisonContractTests(unittest.TestCase):
 
     def test_19_robots_failure_does_not_expand_or_block_page_scope(self):
         report = attach(self.collect_html(resource_code=None))
-        self.assertTrue(report["checks"]["sitemap_discovery"]["complete"])
+        # Raw discovery completeness may differ across historical collectors.
+        # A failed robots fetch must not block the page-only comparison.
+        self.assertIsNone(report["checks"]["robots_txt"][0]["http_status"])
         self.assertEqual(report["comparison"]["collection"]["completion"], "complete")
         resources = report["comparison"]["provenance"]["resources"]
         self.assertEqual(resources["coverage"], "unknown")

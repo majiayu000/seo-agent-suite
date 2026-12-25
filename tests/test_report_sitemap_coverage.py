@@ -31,7 +31,8 @@ class CaptureMCP(dict):
 
 class SitemapCoverageTests(unittest.TestCase):
     def check_case(self, *, count=0, truncated=False, encoding=None, found=None,
-                   miss=404, via="cli", want, complete, robots_missing=False):
+                   miss=404, via="cli", want, complete, robots_missing=False,
+                   robots_http=200, robots_type="text/plain"):
         site = cli.load_script("site_meta_audit.py")
         declared = [URL + f"map-{i}.xml" for i in range(count)]
         seen = []
@@ -42,10 +43,10 @@ class SitemapCoverageTests(unittest.TestCase):
                 body, http, media = HTML, 200, "text/html"
             elif url == URL + "robots.txt" and not robots_missing:
                 body = "User-agent: *\nAllow: /\n" + "".join(f"Sitemap: {u}\n" for u in declared)
-                http, enc, cut = 200, encoding, truncated
+                http, media, enc, cut = robots_http, robots_type, encoding, truncated
             elif url == found:
                 body, http, media = XML, 200, "application/xml"
-            return {"url": url, "status": "ok" if http == 200 else "error", "http_status": http,
+            return {"url": url, "status": "ok" if http in (200, 206) else "error", "http_status": http,
                     "content_type": media, "content_encoding": enc, "body_truncated": cut,
                     "x_robots_tag": [], "link_headers": [], "body": body}
         with patch.object(site, "fetch", fetch), patch.object(socket, "getaddrinfo", side_effect=AssertionError), \
@@ -93,8 +94,24 @@ class SitemapCoverageTests(unittest.TestCase):
     def test_present_remains_present_even_when_later_candidates_omitted(self):
         self.check_case(count=11, found=URL + "map-2.xml", want="present", complete=False)
 
+    def test_unavailable_robots_can_hide_nonstandard_sitemap(self):
+        for code in (None, 403, 503, 206):
+            with self.subTest(code=code):
+                self.check_case(robots_http=code, want="unknown", complete=False)
+
+    def test_rejected_html_robots_cannot_establish_sitemap_absence(self):
+        self.check_case(robots_type="text/html", want="unknown", complete=False)
+
+    def test_fallback_sitemap_found_despite_unavailable_robots(self):
+        self.check_case(robots_http=503, found=URL + "sitemap.xml", want="present", complete=False)
+
+    def test_unavailable_robots_with_mcp(self):
+        self.check_case(robots_http=503, via="mcp", want="unknown", complete=False)
+
     def test_complete_explicit_gone_and_missing_robots(self):
-        self.check_case(robots_missing=True, miss=410, want="missing", complete=True)
+        for code in (404, 410):
+            with self.subTest(code=code):
+                self.check_case(robots_missing=True, miss=code, want="missing", complete=True)
 
     def test_complete_nondefinitive_candidate_status(self):
         self.check_case(miss=403, want="unknown", complete=True)

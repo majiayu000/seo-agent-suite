@@ -375,8 +375,12 @@ def crawl_resource_checks(base_url: str, *, budget: public_http.HTTPAttemptBudge
         options["body_budget"] = body_budget
     robots = [fetch(candidate, **options) for candidate in resource_candidates(base_url, "robots.txt")]
     declarations = []
+    robots_unavailable = False
     for item in robots:
         if not resource_present(item, "robots.txt")[0]:
+            # Only an explicit not-found response rules out declarations here.
+            if item.get("http_status") not in {404, 410}:
+                robots_unavailable = True
             continue
         for line in str(item.get("body") or "").splitlines():
             name, separator, value = line.partition(":")
@@ -400,9 +404,6 @@ def crawl_resource_checks(base_url: str, *, budget: public_http.HTTPAttemptBudge
             checked_count += 1
         sitemap_checks.append(resource_check(item, "sitemap.xml"))
     budget_denied = any(item.get("reason_code") in _LIMIT_REASONS for item in robots + sitemap_checks)
-    robots_unavailable = (budget is not None or body_budget is not None) and any(
-        item.get("status") != "ok" and item.get("http_status") not in {404, 410} for item in robots
-    )
     return {
         "robots_txt": [resource_check(item, "robots.txt") for item in robots],
         "robots_access": robots_access(robots[0], base_url),
