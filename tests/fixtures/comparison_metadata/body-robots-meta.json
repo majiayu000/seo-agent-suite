@@ -1,0 +1,142 @@
+[
+  {
+    "path": "scripts/site_meta_audit.py",
+    "before_sha256": "ad21ade87747c7671c8c60168cf7ecf11736beb82d93f346a8fd1598add4b500",
+    "after_sha256": "e2dde6dc2d95c34e959ed2d9f65414eb4ea486ec4b95bdfe8047cb279fc1e5e9",
+    "hunks": [
+      {
+        "before_start": 53,
+        "after_start": 53,
+        "before": [
+          "        # HTML permits an omitted head tag. The first body element closes the\n",
+          "        # implicit head; subsequent metadata must not reopen it.\n",
+          "        if self._location == \"head\" and tag not in {\n",
+          "            \"html\", \"head\", \"base\", \"link\", \"meta\", \"title\", \"style\", \"script\", \"noscript\",\n",
+          "        }:\n"
+        ],
+        "after": [
+          "        # HTML permits an omitted head tag. The first body element closes the\n",
+          "        # implicit head; subsequent metadata must not reopen it.\n",
+          "        if self._location in {\"head\", \"after_head\"} and tag not in {\n",
+          "            \"html\", \"head\", \"base\", \"link\", \"meta\", \"title\", \"style\", \"script\", \"noscript\",\n",
+          "        }:\n"
+        ]
+      },
+      {
+        "before_start": 75,
+        "after_start": 75,
+        "before": [
+          "            self._finish_h1()\n",
+          "            self._in_h1 = tag == \"h1\"\n",
+          "        elif tag == \"meta\":\n",
+          "            attr[\"location\"] = self._location\n",
+          "            self.meta.append(attr)\n",
+          "        elif tag == \"link\":\n",
+          "            attr[\"location\"] = self._location\n",
+          "            self.links.append(attr)\n",
+          "        elif tag == \"script\" and attr.get(\"type\", \"\").lower() == \"application/ld+json\":\n",
+          "            self.json_ld_count += 1\n"
+        ],
+        "after": [
+          "            self._finish_h1()\n",
+          "            self._in_h1 = tag == \"h1\"\n",
+          "        elif tag in {\"meta\", \"link\"}:\n",
+          "            # Preserve the public location vocabulary between explicit sections.\n",
+          "            attr[\"location\"] = \"outside_head_body\" if self._location == \"after_head\" else self._location\n",
+          "            (self.meta if tag == \"meta\" else self.links).append(attr)\n",
+          "        elif tag == \"script\" and attr.get(\"type\", \"\").lower() == \"application/ld+json\":\n",
+          "            self.json_ld_count += 1\n"
+        ]
+      },
+      {
+        "before_start": 96,
+        "after_start": 94,
+        "before": [
+          "            self._raw_text_tag = None\n",
+          "        if tag in {\"head\", \"body\"}:\n",
+          "            self._location = \"outside_head_body\"\n",
+          "        elif tag == \"title\":\n",
+          "            self._in_title = False\n"
+        ],
+        "after": [
+          "            self._raw_text_tag = None\n",
+          "        if tag in {\"head\", \"body\"}:\n",
+          "            self._location = \"after_head\" if tag == \"head\" else \"outside_head_body\"\n",
+          "        elif tag == \"title\":\n",
+          "            self._in_title = False\n"
+        ]
+      },
+      {
+        "before_start": 117,
+        "after_start": 115,
+        "before": [
+          "        elif self._in_h1:\n",
+          "            self._current_h1.append(data)\n",
+          "        elif self._location == \"head\" and data.strip():\n",
+          "            self._location = \"body\"\n",
+          "\n"
+        ],
+        "after": [
+          "        elif self._in_h1:\n",
+          "            self._current_h1.append(data)\n",
+          "        elif self._location in {\"head\", \"after_head\"} and data.strip():\n",
+          "            self._location = \"body\"\n",
+          "\n"
+        ]
+      },
+      {
+        "before_start": 496,
+        "after_start": 494,
+        "before": [
+          "\n",
+          "def indexing_evidence(parser: MetaParser | None, page: dict) -> dict:\n",
+          "    evidence = [{\"source\": \"meta\", \"value\": item.get(\"content\", \"\")} for item in (parser.meta if parser is not None else [])\n",
+          "                if item.get(\"location\") == \"head\" and item.get(\"name\", \"\").lower() in {\"robots\", \"googlebot\"}]\n",
+          "    noindex = any(has_noindex_directive(clause) for item in evidence\n",
+          "                  for clause in item[\"value\"].lower().split(\",\"))\n",
+          "    for header in page.get(\"x_robots_tag\", []):\n",
+          "        scope = \"\"\n"
+        ],
+        "after": [
+          "\n",
+          "def indexing_evidence(parser: MetaParser | None, page: dict) -> dict:\n",
+          "    evidence = []\n",
+          "    noindex = False\n",
+          "    ambiguous_location = False\n",
+          "    for item in parser.meta if parser is not None else []:\n",
+          "        if item.get(\"name\", \"\").lower() not in {\"robots\", \"googlebot\"}:\n",
+          "            continue\n",
+          "        value = item.get(\"content\", \"\")\n",
+          "        declares_noindex = any(has_noindex_directive(clause) for clause in value.lower().split(\",\"))\n",
+          "        if item[\"location\"] in {\"head\", \"body\"}:\n",
+          "            evidence.append({\"source\": \"meta\", \"value\": value})\n",
+          "            noindex |= declares_noindex\n",
+          "        elif declares_noindex:\n",
+          "            # This lexical parser cannot establish where a browser placed the tag.\n",
+          "            evidence.append({\"source\": \"meta\", \"value\": value, \"location\": item[\"location\"]})\n",
+          "            ambiguous_location = True\n",
+          "    for header in page.get(\"x_robots_tag\", []):\n",
+          "        scope = \"\"\n"
+        ]
+      },
+      {
+        "before_start": 512,
+        "after_start": 521,
+        "before": [
+          "                noindex = True\n",
+          "        evidence.append({\"source\": \"x_robots_tag\", \"value\": header})\n",
+          "    return {\"crawler\": \"Googlebot\", \"noindex\": True if noindex else None if parser is None or page.get(\"body_truncated\") or page.get(\"http_status\") == 206 else False,\n",
+          "            \"evidence\": evidence, \"scope\": \"observed_raw_response\", \"indexed\": \"unknown\"}\n",
+          "\n"
+        ],
+        "after": [
+          "                noindex = True\n",
+          "        evidence.append({\"source\": \"x_robots_tag\", \"value\": header})\n",
+          "    return {\"crawler\": \"Googlebot\", \"noindex\": True if noindex else None if parser is None or ambiguous_location or page.get(\"body_truncated\") or page.get(\"http_status\") == 206 else False,\n",
+          "            \"evidence\": evidence, \"scope\": \"observed_raw_response\", \"indexed\": \"unknown\"}\n",
+          "\n"
+        ]
+      }
+    ]
+  }
+]

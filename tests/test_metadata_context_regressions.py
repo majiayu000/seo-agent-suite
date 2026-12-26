@@ -72,7 +72,7 @@ class MetadataContextTests(unittest.TestCase):
             with self.subTest(start=start):
                 parser = self.parse(start + '<meta name="robots" content="noindex">')
                 self.assertEqual(parser.meta[0]["location"], "body")
-                self.assertFalse(site.indexing_evidence(parser, {})["noindex"])
+                self.assertTrue(site.indexing_evidence(parser, {})["noindex"])
 
     def test_inert_fragment_does_not_make_audit_presence_checks_true(self):
         url = "https://example.invalid/"

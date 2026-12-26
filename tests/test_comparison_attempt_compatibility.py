@@ -60,7 +60,7 @@ def composed_checkout():
         # Runtime recognition and the frozen whole-file checks remain unchanged.
         site = root / "scripts/site_meta_audit.py"
         fixture_dir = ROOT / "tests/fixtures/comparison_metadata"
-        for filename in ("google-canonical-qualifiers.json", "html-attribute-precedence.json",
+        for filename in ("body-robots-meta.json", "google-canonical-qualifiers.json", "html-attribute-precedence.json",
                          "canonical-link-relations.json",
                          "robots-sitemap-coverage.json", "robots-directive-scope.json", "sitemap-entry-locations.json"):
             entry, = json.loads((fixture_dir / filename).read_text())

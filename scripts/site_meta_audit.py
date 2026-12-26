@@ -53,7 +53,7 @@ class MetaParser(HTMLParser):
             return
         # HTML permits an omitted head tag. The first body element closes the
         # implicit head; subsequent metadata must not reopen it.
-        if self._location == "head" and tag not in {
+        if self._location in {"head", "after_head"} and tag not in {
             "html", "head", "base", "link", "meta", "title", "style", "script", "noscript",
         }:
             self._location = "body"
@@ -75,12 +75,10 @@ class MetaParser(HTMLParser):
             # Recover lexical evidence at heading boundaries, not an HTML5 DOM.
             self._finish_h1()
             self._in_h1 = tag == "h1"
-        elif tag == "meta":
-            attr["location"] = self._location
-            self.meta.append(attr)
-        elif tag == "link":
-            attr["location"] = self._location
-            self.links.append(attr)
+        elif tag in {"meta", "link"}:
+            # Preserve the public location vocabulary between explicit sections.
+            attr["location"] = "outside_head_body" if self._location == "after_head" else self._location
+            (self.meta if tag == "meta" else self.links).append(attr)
         elif tag == "script" and attr.get("type", "").lower() == "application/ld+json":
             self.json_ld_count += 1
             self._in_json_ld = True
@@ -96,7 +94,7 @@ class MetaParser(HTMLParser):
         if tag == self._raw_text_tag:
             self._raw_text_tag = None
         if tag in {"head", "body"}:
-            self._location = "outside_head_body"
+            self._location = "after_head" if tag == "head" else "outside_head_body"
         elif tag == "title":
             self._in_title = False
         elif tag in {"h1", "h2", "h3", "h4", "h5", "h6"}:
@@ -117,7 +115,7 @@ class MetaParser(HTMLParser):
             self.title += data
         elif self._in_h1:
             self._current_h1.append(data)
-        elif self._location == "head" and data.strip():
+        elif self._location in {"head", "after_head"} and data.strip():
             self._location = "body"
 
     def _finish_h1(self) -> None:
@@ -496,10 +494,21 @@ def has_noindex_directive(clause: str) -> bool:
 
 
 def indexing_evidence(parser: MetaParser | None, page: dict) -> dict:
-    evidence = [{"source": "meta", "value": item.get("content", "")} for item in (parser.meta if parser is not None else [])
-                if item.get("location") == "head" and item.get("name", "").lower() in {"robots", "googlebot"}]
-    noindex = any(has_noindex_directive(clause) for item in evidence
-                  for clause in item["value"].lower().split(","))
+    evidence = []
+    noindex = False
+    ambiguous_location = False
+    for item in parser.meta if parser is not None else []:
+        if item.get("name", "").lower() not in {"robots", "googlebot"}:
+            continue
+        value = item.get("content", "")
+        declares_noindex = any(has_noindex_directive(clause) for clause in value.lower().split(","))
+        if item["location"] in {"head", "body"}:
+            evidence.append({"source": "meta", "value": value})
+            noindex |= declares_noindex
+        elif declares_noindex:
+            # This lexical parser cannot establish where a browser placed the tag.
+            evidence.append({"source": "meta", "value": value, "location": item["location"]})
+            ambiguous_location = True
     for header in page.get("x_robots_tag", []):
         scope = ""
         for part in header.lower().split(","):
@@ -512,7 +521,7 @@ def indexing_evidence(parser: MetaParser | None, page: dict) -> dict:
             if scope in {"", "googlebot"} and has_noindex_directive(part):
                 noindex = True
         evidence.append({"source": "x_robots_tag", "value": header})
-    return {"crawler": "Googlebot", "noindex": True if noindex else None if parser is None or page.get("body_truncated") or page.get("http_status") == 206 else False,
+    return {"crawler": "Googlebot", "noindex": True if noindex else None if parser is None or ambiguous_location or page.get("body_truncated") or page.get("http_status") == 206 else False,
             "evidence": evidence, "scope": "observed_raw_response", "indexed": "unknown"}
 
 

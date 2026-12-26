@@ -302,11 +302,13 @@ The page report adds `assessment` and `findings` alongside the presence checks:
   HTML, or truncated robots responses leave permission `null` (unknown).
   This is a local rule interpretation, not a live bot/CDN probe or cached-crawler
   decision. Blocking an AI bot is reported as information, not advice to allow it.
-- `assessment.indexing` evaluates head-level robots/Googlebot meta declarations
+- `assessment.indexing` evaluates robots/Googlebot meta declarations in both the HTML head
+  and body, as described in [Google’s robots meta specification](https://developers.google.com/search/docs/crawling-indexing/robots-meta-tag#robotsmeta),
   and applicable `X-Robots-Tag` headers, including `none` and conflicting
   declarations. `noindex: false` means no such directive was observed in the
   complete response; truncated HTML or HTTP 206 without an observed noindex
-  reports `null`.
+  reports `null`. A directive seen only outside the parser’s head/body sections
+  is also inconclusive; the raw collector does not reconstruct a browser DOM.
   `indexed` remains `unknown`. A robots block can prevent crawlers seeing noindex;
   neither crawl permission nor a successful fetch proves indexing.
 - `assessment.canonical` distinguishes missing, invalid, conflicting, self,
