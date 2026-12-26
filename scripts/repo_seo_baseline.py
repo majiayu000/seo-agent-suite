@@ -548,19 +548,31 @@ def parse_shipwise_discoverability(path: Path, max_input_bytes: int | None = Non
     except OSError as exc:
         raise ValueError(f"cannot read project yaml: {exc}") from exc
 
-    in_block = False
+    in_block = found_block = seen_key = False
     current_list: str | None = None
     data: dict[str, object] = {}
 
     for line_number, line in enumerate(lines, start=1):
         if not line.strip() or line.lstrip().startswith("#"):
             continue
-        if not in_block:
-            if re.fullmatch(r"discoverability:(?:[ \t]+#.*|[ \t]*)", line):
-                in_block = True
+        if not line.startswith(" "):
+            # Keep reading sibling keys without consuming their values. A
+            # second plain declaration is ambiguous, even with an inline value.
+            in_block = False
+            if re.match(r"^(?:---|\.\.\.)(?:[ \t]|$)", line):
+                if found_block:
+                    break
+                seen_key = False
+            elif header := re.match(r"^discoverability[ \t]*:(?=[ \t]|$)", line):
+                if seen_key:
+                    raise ValueError(f"{path}: duplicate top-level discoverability key at line {line_number}")
+                seen_key = True
+                value = line[header.end():].lstrip(" \t")
+                if not value or value.startswith("#"):
+                    in_block = found_block = True
             continue
-        if line and not line.startswith(" "):
-            break
+        if not in_block:
+            continue
         if line.startswith("    - "):
             if not current_list:
                 raise ValueError(f"{path}: list item without list key in discoverability block")
@@ -588,7 +600,7 @@ def parse_shipwise_discoverability(path: Path, max_input_bytes: int | None = Non
         data[key] = value
         current_list = key if value == [] else None
 
-    if not in_block:
+    if not found_block:
         raise ValueError(f"{path}: missing discoverability block")
     return data
 
