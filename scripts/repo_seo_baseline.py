@@ -402,14 +402,17 @@ def first_readme_heading(lines: list[str]) -> str | None:
     return None
 
 
+def readme_candidates(root: Path) -> list[Path]:
+    """Discover README paths without opening or parsing their contents."""
+    return sorted(
+        path for directory in (root, root / ".github", root / "docs")
+        for path in directory.glob("*") if path.name.lower().startswith("readme") and path.is_file()
+    )
+
+
 def collect_readmes(root: Path, max_input_bytes: int | None = None) -> list[dict]:
     readmes = []
-    for path in sorted(
-        path for directory in (root, root / ".github", root / "docs")
-        for path in directory.glob("*") if path.name.lower().startswith("readme")
-    ):
-        if not path.is_file():
-            continue
+    for path in readme_candidates(root):
         try:
             lines = read_input_text(path, max_input_bytes, errors="replace").removeprefix("\ufeff").splitlines()
         except InputTooLargeError as exc:
@@ -605,7 +608,7 @@ def collect_community_files(root: Path, max_input_bytes: int | None = None) -> d
         key=lambda name: (license_names.index(name.lower()), name),
     )
     paths = {
-        "readme": [item["path"] for item in collect_readmes(root, max_input_bytes)],
+        "readme": [str(path.relative_to(root)) for path in readme_candidates(root)],
         "license": license_paths,
         **{key: sorted(
             str(path.relative_to(root)) for directory in directories for path in directory.glob("*")

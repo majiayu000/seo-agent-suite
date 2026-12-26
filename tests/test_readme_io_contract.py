@@ -59,6 +59,37 @@ class ReadmeReadErrorTests(unittest.TestCase):
                         if sibling:
                             self.assertEqual(rows[str(Path("docs") / "README.md")]["first_heading"], "# Available")
 
+    def test_each_readme_body_is_opened_once_with_or_without_shipwise(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            (root / "docs").mkdir()
+            candidates = [root / "README.md", root / "docs" / "ReadMe.txt"]
+            for path in candidates:
+                path.write_text("# Observed\n", encoding="utf-8")
+            (root / "LICENSE").touch()
+            record = root / "project.yaml"
+            record.write_text("discoverability:\n  description: Example\n", encoding="utf-8")
+            original_open = Path.open
+            for shipwise in ((), ("--project-yaml", str(record))):
+                for limit in ((), ("--max-input-bytes", "64")):
+                    with self.subTest(shipwise=bool(shipwise), limit=bool(limit)):
+                        opened = []
+
+                        def count_open(path, *args, **kwargs):
+                            if path in candidates:
+                                opened.append(path)
+                            return original_open(path, *args, **kwargs)
+
+                        with patch.object(Path, "open", count_open):
+                            code, report = self.run_baseline(root, *shipwise, *limit)
+                        self.assertEqual(code, 0)
+                        self.assertCountEqual(opened, candidates)
+                        paths = [row["path"] for row in report["readmes"]]
+                        self.assertEqual(paths, [str(p.relative_to(root)) for p in sorted(candidates)])
+                        self.assertEqual(report["community_files"]["community_file_paths"]["readme"], paths)
+                        if shipwise:
+                            self.assertEqual(report["shipwise"]["community_files"], report["community_files"])
+
     def test_absent_candidate_still_reports_missing(self):
         with tempfile.TemporaryDirectory() as tmp:
             code, report = self.run_baseline(Path(tmp))
