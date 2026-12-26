@@ -1,0 +1,58 @@
+[
+  {
+    "path": "scripts/site_meta_audit.py",
+    "before_sha256": "b2bd5ff9bae05ed4076cde433ecf7440de23c0dc94f4ec303e1267168cdf8d7a",
+    "after_sha256": "ad21ade87747c7671c8c60168cf7ecf11736beb82d93f346a8fd1598add4b500",
+    "hunks": [
+      {
+        "before_start": 571,
+        "after_start": 571,
+        "before": [
+          "    invalid = False\n",
+          "    for item in declarations:\n",
+          "        target = item.get(\"resolved_url\")\n"
+        ],
+        "after": [
+          "    invalid = False\n",
+          "    ignored_alternate_indexes = []\n",
+          "    for index, item in enumerate(declarations):\n",
+          "        # Google ignores rel=canonical annotations for alternate representations.\n",
+          "        # Attribute presence matters; keep each original declaration as evidence.\n",
+          "        if any(key in item for key in (\"hreflang\", \"lang\", \"media\", \"type\")):\n",
+          "            ignored_alternate_indexes.append(index)\n",
+          "            continue\n",
+          "        target = item.get(\"resolved_url\")\n"
+        ]
+      },
+      {
+        "before_start": 598,
+        "after_start": 604,
+        "before": [
+          "    return {\"status\": status, \"targets\": targets, \"declaration_count\": len(declarations),\n",
+          "            \"scope\": \"html_links\", \"http_link_headers_need_review\": headers_need_review}\n"
+        ],
+        "after": [
+          "    return {\"status\": status, \"targets\": targets, \"declaration_count\": len(declarations),\n",
+          "            \"ignored_alternate_indexes\": ignored_alternate_indexes,\n",
+          "            \"scope\": \"html_links\", \"http_link_headers_need_review\": headers_need_review}\n"
+        ]
+      },
+      {
+        "before_start": 631,
+        "after_start": 638,
+        "before": [
+          "        add(\"noindex_hidden_by_robots\", \"warning\", \"A robots.txt block can prevent Googlebot from seeing noindex; removal from the index is not established.\", \"assessment\")\n",
+          "    if canonical[\"status\"] in {\"invalid\", \"conflicting\"}:\n"
+        ],
+        "after": [
+          "        add(\"noindex_hidden_by_robots\", \"warning\", \"A robots.txt block can prevent Googlebot from seeing noindex; removal from the index is not established.\", \"assessment\")\n",
+          "    if canonical[\"ignored_alternate_indexes\"]:\n",
+          "        add(\"canonical_alternate_attributes\", \"warning\",\n",
+          "            \"Google ignores HTML canonical links with hreflang, lang, media, or type attributes; review these declarations.\",\n",
+          "            \"assessment.canonical.ignored_alternate_indexes\")\n",
+          "    if canonical[\"status\"] in {\"invalid\", \"conflicting\"}:\n"
+        ]
+      }
+    ]
+  }
+]

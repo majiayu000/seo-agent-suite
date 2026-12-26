@@ -570,7 +570,13 @@ def canonical_assessment(result: dict) -> dict:
     declarations = result["canonicals"]
     targets = []
     invalid = False
-    for item in declarations:
+    ignored_alternate_indexes = []
+    for index, item in enumerate(declarations):
+        # Google ignores rel=canonical annotations for alternate representations.
+        # Attribute presence matters; keep each original declaration as evidence.
+        if any(key in item for key in ("hreflang", "lang", "media", "type")):
+            ignored_alternate_indexes.append(index)
+            continue
         target = item.get("resolved_url")
         try:
             parsed = urllib.parse.urlsplit(target or "")
@@ -597,6 +603,7 @@ def canonical_assessment(result: dict) -> dict:
     else:
         status = "self" if canonical_key(targets[0]) == canonical_key(result["page"]["url"]) else "other"
     return {"status": status, "targets": targets, "declaration_count": len(declarations),
+            "ignored_alternate_indexes": ignored_alternate_indexes,
             "scope": "html_links", "http_link_headers_need_review": headers_need_review}
 
 
@@ -630,6 +637,10 @@ def assess(result: dict, parser: MetaParser | None, resources: dict | None) -> N
             add("robots_unknown_" + agent.lower(), "warning", f"Cannot determine robots.txt permission for {agent} from this response.", "assessment.crawl_access." + agent)
     if indexing["noindex"] and resources["robots_access"]["Googlebot"]["allowed"] is False:
         add("noindex_hidden_by_robots", "warning", "A robots.txt block can prevent Googlebot from seeing noindex; removal from the index is not established.", "assessment")
+    if canonical["ignored_alternate_indexes"]:
+        add("canonical_alternate_attributes", "warning",
+            "Google ignores HTML canonical links with hreflang, lang, media, or type attributes; review these declarations.",
+            "assessment.canonical.ignored_alternate_indexes")
     if canonical["status"] in {"invalid", "conflicting"}:
         add("canonical_" + canonical["status"], "error", "HTML canonical declarations are invalid or conflicting.", "canonicals")
     elif canonical["status"] == "other":
