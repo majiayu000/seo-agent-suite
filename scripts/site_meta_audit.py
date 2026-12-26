@@ -383,9 +383,13 @@ def crawl_resource_checks(base_url: str, *, budget: public_http.HTTPAttemptBudge
             if item.get("http_status") not in {404, 410}:
                 robots_unavailable = True
             continue
-        for line in str(item.get("body") or "").splitlines():
+        for line in str(item.get("body") or "").splitlines(keepends=True):
             name, separator, value = line.partition(":")
             if separator and name.strip().lower() == "sitemap":
+                # A truncated final line can end inside the URL. A comment or
+                # a line ending delimits the observed value; a capture limit does not.
+                if item.get("body_truncated") and not line.endswith(("\r", "\n")) and "#" not in value:
+                    continue
                 target = value.split("#", 1)[0].strip()
                 if target:
                     declarations.append(target)

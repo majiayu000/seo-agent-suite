@@ -32,7 +32,7 @@ class CaptureMCP(dict):
 class SitemapCoverageTests(unittest.TestCase):
     def check_case(self, *, count=0, truncated=False, encoding=None, found=None,
                    miss=404, via="cli", want, complete, robots_missing=False,
-                   robots_http=200, robots_type="text/plain"):
+                   robots_http=200, robots_type="text/plain", robots_tail=""):
         site = cli.load_script("site_meta_audit.py")
         declared = [URL + f"map-{i}.xml" for i in range(count)]
         seen = []
@@ -42,7 +42,7 @@ class SitemapCoverageTests(unittest.TestCase):
             if url == URL:
                 body, http, media = HTML, 200, "text/html"
             elif url == URL + "robots.txt" and not robots_missing:
-                body = "User-agent: *\nAllow: /\n" + "".join(f"Sitemap: {u}\n" for u in declared)
+                body = "User-agent: *\nAllow: /\n" + "".join(f"Sitemap: {u}\n" for u in declared) + robots_tail
                 http, media, enc, cut = robots_http, robots_type, encoding, truncated
             elif url == found:
                 body, http, media = XML, 200, "application/xml"
@@ -78,6 +78,47 @@ class SitemapCoverageTests(unittest.TestCase):
             self.assertIn({"kind": "json_pointer", "path": "/checks/sitemap_discovery"}, row["evidence"])
         if robots_missing:
             self.assertIn("site.crawl.robots_txt.missing", [r["id"] for r in data["findings"]])
+
+        return seen, discovery
+
+    def test_truncated_url_prefix_cannot_supply_a_positive_sitemap_finding(self):
+        prefix = URL + "maps/current"
+        for via in ("cli", "mcp"):
+            with self.subTest(via=via):
+                seen, observation = self.check_case(
+                    robots_tail="Sitemap: " + prefix, truncated=True, found=prefix,
+                    via=via, want="unknown", complete=False)
+                self.assertNotIn(prefix, seen)
+                self.assertEqual(observation["declaration_count"], 0)
+
+    def test_complete_lines_survive_a_truncated_tail(self):
+        known, prefix = URL + "known.xml", URL + "unconfirmed"
+        for ending in ("\r", "\n", "\r\n"):
+            with self.subTest(ending=ending):
+                seen, observation = self.check_case(
+                    robots_tail=f"Sitemap: {known}{ending}Sitemap: {prefix}", truncated=True,
+                    found=known, want="present", complete=False)
+                self.assertIn(known, seen)
+                self.assertNotIn(prefix, seen)
+                self.assertEqual(observation["declaration_count"], 1)
+
+    def test_known_terminators_and_complete_eof_preserve_declarations(self):
+        known = URL + "known.xml"
+        for tail, cut in (("", False), ("\n", True), (" # partial comment", True)):
+            with self.subTest(tail=tail, cut=cut):
+                seen, observation = self.check_case(
+                    robots_tail=f"Sitemap: {known}{tail}", truncated=cut, found=known,
+                    want="present", complete=not cut)
+                self.assertIn(known, seen)
+                self.assertEqual(observation["declaration_count"], 1)
+
+    def test_positive_fallback_survives_a_truncated_declaration(self):
+        prefix = URL + "incomplete"
+        seen, observation = self.check_case(
+            robots_tail="Sitemap: " + prefix, truncated=True, found=URL + "sitemap.xml",
+            want="present", complete=False)
+        self.assertNotIn(prefix, seen)
+        self.assertEqual(observation["declaration_count"], 0)
 
     def test_unvisited_declaration_after_ten_404s(self):
         self.check_case(count=11, found=URL + "map-10.xml", want="unknown", complete=False)
