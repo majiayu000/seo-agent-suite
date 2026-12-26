@@ -1,0 +1,27 @@
+[
+  {
+    "path": "scripts/site_meta_audit.py",
+    "before_sha256": "2bbfb6e71e47948ec21130deed631af1929260b954999683d0b3be9e74efb713",
+    "after_sha256": "7a2c018e2180562b6d023b10ca0bff716840abb593ec691e2999944982245a0f",
+    "hunks": [
+      {
+        "before_start": 385,
+        "after_start": 385,
+        "before": [
+          "        for line in str(item.get(\"body\") or \"\").splitlines():\n",
+          "            name, separator, value = line.partition(\":\")\n",
+          "            if separator and name.strip().lower() == \"sitemap\":\n"
+        ],
+        "after": [
+          "        for line in str(item.get(\"body\") or \"\").splitlines(keepends=True):\n",
+          "            name, separator, value = line.partition(\":\")\n",
+          "            if separator and name.strip().lower() == \"sitemap\":\n",
+          "                # A truncated final line can end inside the URL. A comment or\n",
+          "                # a line ending delimits the observed value; a capture limit does not.\n",
+          "                if item.get(\"body_truncated\") and not line.endswith((\"\\r\", \"\\n\")) and \"#\" not in value:\n",
+          "                    continue\n"
+        ]
+      }
+    ]
+  }
+]
