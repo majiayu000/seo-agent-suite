@@ -344,7 +344,10 @@ Sitemaps declared in robots.txt are checked before guessed paths, with at most
 candidates or truncated robots evidence; incomplete coverage cannot prove a
 sitemap is absent. A robots 404/410 is reported as `not_configured` and does
 not by itself fail the repository audit. Community paths and issue-template
-candidates are local evidence; template usability still requires review.
+candidates are local evidence. For `.github/ISSUE_TEMPLATE/`, the audit lists
+nonempty `.md` templates and `.yml` forms, excluding the chooser’s `config.yml`.
+[GitHub requires the `.yml` extension for issue forms](https://docs.github.com/en/communities/using-templates-to-encourage-useful-issues-and-pull-requests/about-issue-and-pull-request-templates).
+A matching filename does not establish that the template works.
 Root license candidates are regular files named LICENSE or COPYING, optionally
 ending in .md or .txt, matched case-insensitively. The report retains the
 filename as found; file presence does not identify or verify license terms.
