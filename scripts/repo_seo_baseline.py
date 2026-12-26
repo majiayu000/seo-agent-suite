@@ -572,10 +572,15 @@ def parse_shipwise_discoverability(path: Path, max_input_bytes: int | None = Non
         # Only direct two-space members belong to this restricted block.
         # Reject nested mappings rather than promoting their keys.
         indentation = len(line) - len(line.lstrip(" "))
-        if indentation != 2 or line[2:].startswith("\t") or ":" not in line:
+        # In a plain block key a colon is literal unless followed by
+        # separation whitespace or end of line (e.g. "description:alt: text").
+        # A colon in a trailing comment cannot introduce a field.
+        key_region = re.split(r"[ \t]#", line, maxsplit=1)[0]
+        separator = re.search(r":(?=[ \t]|$)", key_region)
+        if indentation != 2 or line[2:].startswith("\t") or separator is None:
             raise ValueError(f"{path}: unsupported discoverability line")
-        key, raw_value = line.strip().split(":", 1)
-        key = key.rstrip(" \t")
+        key = line[2:separator.start()].rstrip(" \t")
+        raw_value = line[separator.end():]
         if key in data:
             raise ValueError(f"{path}: duplicate discoverability key at line {line_number}")
         empty_header = not raw_value.strip() or raw_value.lstrip().startswith("#")
