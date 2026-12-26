@@ -1,0 +1,38 @@
+[
+  {
+    "path": "scripts/site_meta_audit.py",
+    "before_sha256": "e2dde6dc2d95c34e959ed2d9f65414eb4ea486ec4b95bdfe8047cb279fc1e5e9",
+    "after_sha256": "2bbfb6e71e47948ec21130deed631af1929260b954999683d0b3be9e74efb713",
+    "hunks": [
+      {
+        "before_start": 465,
+        "after_start": 465,
+        "before": [],
+        "after": [
+          "def robots_looks_like_html(body: str) -> bool:\n",
+          "    \"\"\"Keep the bounded soft-404 check without mistaking robots comments for HTML.\"\"\"\n",
+          "    for line in body[:500].splitlines():\n",
+          "        field, marker, _ = line.partition(\"#\")\n",
+          "        # Strip full-line and field comments, not hashes embedded in HTML markup.\n",
+          "        if marker and (not field.strip() or re.match(r\"^[ \\t]*[A-Za-z_-]+[ \\t]*:\", field)):\n",
+          "            line = field\n",
+          "        if \"<html\" in line.lower():\n",
+          "            return True\n",
+          "    return False\n",
+          "\n",
+          "\n"
+        ]
+      },
+      {
+        "before_start": 474,
+        "after_start": 486,
+        "before": [
+          "    if \"text/html\" in content_type or (filename != \"sitemap.xml\" and \"<html\" in body[:500].lower()):\n"
+        ],
+        "after": [
+          "    if \"text/html\" in content_type or (filename != \"sitemap.xml\" and robots_looks_like_html(body)):\n"
+        ]
+      }
+    ]
+  }
+]
