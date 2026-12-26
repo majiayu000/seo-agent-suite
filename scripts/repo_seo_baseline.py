@@ -598,7 +598,8 @@ def parse_shipwise_discoverability(path: Path, max_input_bytes: int | None = Non
         empty_header = not raw_value.strip() or raw_value.lstrip().startswith("#")
         value = [] if empty_header else parse_scalar(raw_value)
         data[key] = value
-        current_list = key if value == [] else None
+        # An inline [] is a complete value, not the start of a block sequence.
+        current_list = key if empty_header else None
 
     if not found_block:
         raise ValueError(f"{path}: missing discoverability block")
