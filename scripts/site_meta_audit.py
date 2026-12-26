@@ -463,6 +463,18 @@ def sitemap_evidence(item: dict) -> dict:
     return evidence
 
 
+def robots_looks_like_html(body: str) -> bool:
+    """Keep the bounded soft-404 check without mistaking robots comments for HTML."""
+    for line in body[:500].splitlines():
+        field, marker, _ = line.partition("#")
+        # Strip full-line and field comments, not hashes embedded in HTML markup.
+        if marker and (not field.strip() or re.match(r"^[ \t]*[A-Za-z_-]+[ \t]*:", field)):
+            line = field
+        if "<html" in line.lower():
+            return True
+    return False
+
+
 def resource_present(item: dict, filename: str, evidence: dict | None = None) -> tuple[bool, str]:
     if item.get("status") != "ok" or item.get("http_status") != 200:
         return False, item.get("reason", "not HTTP 200")
@@ -472,7 +484,7 @@ def resource_present(item: dict, filename: str, evidence: dict | None = None) ->
     content_type = str(item.get("content_type") or "").lower()
     # Sitemap XML can contain comments or XHTML-prefixed child elements.
     # Let its parsed root identify the document, rather than arbitrary text.
-    if "text/html" in content_type or (filename != "sitemap.xml" and "<html" in body[:500].lower()):
+    if "text/html" in content_type or (filename != "sitemap.xml" and robots_looks_like_html(body)):
         return False, "looks like HTML, not a crawl resource"
     if filename == "sitemap.xml":
         evidence = evidence if evidence is not None else sitemap_evidence(item)
