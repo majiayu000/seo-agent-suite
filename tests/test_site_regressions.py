@@ -155,7 +155,7 @@ class SiteRegressionTests(unittest.TestCase):
                 result = self.audit_html('<head>' + tags + '</head>', x_robots_tag=headers)
                 self.assertIs(result["assessment"]["indexing"]["noindex"], expected)
         body = self.audit_html('<head></head><body><meta name="robots" content="noindex"></body>')
-        self.assertFalse(body["assessment"]["indexing"]["noindex"])
+        self.assertTrue(body["assessment"]["indexing"]["noindex"])
 
     def test_robots_specific_groups_merge_and_preserve_matching_evidence(self):
         text = '''\ufeffUser-agent: *

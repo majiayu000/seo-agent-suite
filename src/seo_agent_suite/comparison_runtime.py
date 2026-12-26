@@ -67,6 +67,9 @@ _REDACTION_SOURCE = {
 # historical/current implementation.
 _ATTRIBUTE_SOURCE = {**_BODY_SOURCE, "audit": "2e7998892df98b599019140424f326c9f09b0d4ef964f7989c7975439b3c91d0"}
 _ATTRIBUTE_EXTRACTION = {**_EXTRACTION_SOURCE, "MetaParser": "9bf504f887e7bb8eba36d0895b0dea70fa955b2fb2636300f21ba0f949ec7ead"}
+# Both v2 parsers extract the same five lexical presence signals. The second
+# only distinguishes an omitted body after a closed head for location evidence.
+_BODY_LOCATION_PARSER = {"MetaParser": "cc659fc2c36ad0d20c82afcee1fc35ed82d35584ded95f3a87a05f266fe07338"}
 _MISSING = object()
 
 
@@ -160,8 +163,12 @@ def resolve_site_runtime_policy(module, *, audit_options=_MISSING):
         return policy
 
     extraction = _ATTRIBUTE_EXTRACTION if attribute_variant else _EXTRACTION_SOURCE
-    if not all(_known(audit.__globals__.get(name), name, extraction) for name in extraction):
-        return policy
+    for name in extraction:
+        bound = audit.__globals__.get(name)
+        if attribute_variant and name == "MetaParser" and _known(bound, name, _BODY_LOCATION_PARSER):
+            continue
+        if not _known(bound, name, extraction):
+            return policy
 
     open_graph = audit.__globals__["open_graph_evidence"]
     redact = open_graph.__globals__.get("redact_url")
