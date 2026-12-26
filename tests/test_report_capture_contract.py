@@ -5,8 +5,9 @@ from __future__ import annotations
 import io
 import json
 import sys
+import tempfile
 import unittest
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from unittest.mock import patch
 
@@ -30,6 +31,33 @@ class FakeMCP:
 class ReportCaptureContractTests(unittest.TestCase):
     url = "https://example.com/"
     metadata = ("title", "description", "canonical", "og_title", "json_ld")
+
+    def test_registered_repo_tool_returns_an_envelope_for_argument_errors(self):
+        with patch.object(mcp_server, "_require_mcp", return_value=FakeMCP):
+            tool = mcp_server.build_server().tools["repo_baseline"]
+        with tempfile.TemporaryDirectory() as tmp:
+            missing = str(Path(tmp) / "missing")
+            for args in ({"root": missing}, {"root": tmp, "homepage": ["not-a-url"]}):
+                with self.subTest(args=args), redirect_stderr(io.StringIO()):
+                    report = json.loads(tool(**args))
+                    self.assertEqual(report["target"], {"kind": "repo", "id": args["root"]})
+                    self.assertEqual((report["status"], report["exit_code"]), ("error", 2))
+                    self.assertEqual(report["errors"][0]["reason_code"], "invalid_arguments")
+                    self.assertEqual(report["findings"], [])
+                    self.assertNotIn("readmes", report)
+                    self.assertNotIn("not-a-url", json.dumps(report))
+
+    def test_registered_repo_tool_keeps_collected_manifest_errors(self):
+        with patch.object(mcp_server, "_require_mcp", return_value=FakeMCP):
+            tool = mcp_server.build_server().tools["repo_baseline"]
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / "package.json").write_text("{", encoding="utf-8")
+            collector = cli.load_script("repo_seo_baseline.py")
+            with patch.object(collector, "run_cmd", return_value={"status": "skipped"}):
+                report = json.loads(tool(root=tmp))
+        self.assertEqual((report["status"], report["exit_code"]), ("error", 1))
+        self.assertEqual(report["errors"][0]["surface"], "manifest")
+        self.assertTrue(report["findings"])
 
     def run_audits(self, body, *, truncated, content_type="text/html", resource_code=404):
         site = cli.load_script("site_meta_audit.py")

@@ -188,6 +188,9 @@ seo-agent mcp
 Tools: `doctor`, `repo_baseline`, `site_meta`. No paid SEO APIs are embedded.
 
 Configure your MCP client with the `seo-agent mcp` stdio command after the extra is installed.
+If `repo_baseline` rejects an argument before producing a report (for example, a missing root),
+it returns a JSON error envelope with `exit_code: 2`, `errors[0].reason_code: invalid_arguments`,
+and no audit findings. Collected audit errors retain their normal evidence and `exit_code: 1`.
 
 ## Load the skills in Codex
 

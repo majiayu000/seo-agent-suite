@@ -66,6 +66,18 @@ def build_server():
         with redirect_stdout(buf):
             code = cmd_repo_baseline(args)
         payload = buf.getvalue()
+        if code == 2 and not payload.strip():
+            # argparse diagnostics go to stderr; MCP clients need a JSON result.
+            # Do not echo raw arguments or manufacture observations from an empty audit.
+            from seo_agent_suite.report import attach_envelope
+
+            error = {"surface": "input", "reason_code": "invalid_arguments",
+                     "reason": "Check the repository root and supplied audit arguments."}
+            report = attach_envelope(
+                {"errors": [error], "exit_code": code}, target_kind="repo",
+                target_id=root, findings=[], status="error",
+            )
+            return json.dumps(report, indent=2, sort_keys=True)
         # Attach exit hint for agents without breaking JSON
         try:
             data: dict[str, Any] = json.loads(payload)
