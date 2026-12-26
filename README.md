@@ -151,7 +151,9 @@ discovery says complete. Repository reports and old reports without metadata
 are incomparable; enriching an old report does not retrofit the block.
 
 See [the metadata contract](references/comparison-metadata.md) and
-[block-only JSON Schema](references/comparison-metadata.schema.json). The
+the block-only JSON schemas for [current revision 2](references/comparison-metadata-v2.schema.json)
+and [historical revision 1](references/comparison-metadata.schema.json). Different
+revisions cannot be compared: fixing a parser is not a change to the page. The
 dependency-free `validate_site_comparison_metadata(report)` checks containing
 evidence and contract consistency beyond schema shape. Original invocation
 URL and runtime policy may be supplied to verify those production inputs;

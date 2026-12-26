@@ -1,0 +1,33 @@
+[
+  {
+    "path": "scripts/site_meta_audit.py",
+    "before_sha256": "f1f7d609757a4954cf25d1e9b7aa5847b8f4cd97fc47788b5c17c63627a5ed21",
+    "after_sha256": "b2bd5ff9bae05ed4076cde433ecf7440de23c0dc94f4ec303e1267168cdf8d7a",
+    "hunks": [
+      {
+        "before_start": 63,
+        "after_start": 63,
+        "before": [
+          "        attr = {key.lower(): value or \"\" for key, value in attrs}\n"
+        ],
+        "after": [
+          "        # HTML tokenization discards later attributes with the same name.\n",
+          "        attr: dict[str, str] = {}\n",
+          "        for key, value in attrs:\n",
+          "            attr.setdefault(key.lower(), value or \"\")\n"
+        ]
+      },
+      {
+        "before_start": 713,
+        "after_start": 716,
+        "before": [
+          "              \"capture\": {\"scope\": \"raw_html\", \"body_truncated\": page.get(\"body_truncated\"), \"rendered\": False},\n"
+        ],
+        "after": [
+          "              \"capture\": {\"scope\": \"raw_html\", \"body_truncated\": page.get(\"body_truncated\"), \"rendered\": False,\n",
+          "                          \"html_attribute_policy\": \"first_wins\"},\n"
+        ]
+      }
+    ]
+  }
+]

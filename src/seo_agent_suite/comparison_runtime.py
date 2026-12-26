@@ -62,6 +62,11 @@ _REDACTION_SOURCE = {
     "redact_url": "d0fe5c34475dbd367d43cb79c37d3a54d8187ff82337e29d294aceb4f350a908",
     "_strip_userinfo_heuristic": "6efec88d7fa15e38abf228b4b474665269ff3c877395e64e711721fdb7463406",
 }
+# The current collector records its new extraction policy in capture. Keep
+# the reviewed audit and parser paired; never grant v2 recognition to a mixed
+# historical/current implementation.
+_ATTRIBUTE_SOURCE = {**_BODY_SOURCE, "audit": "2e7998892df98b599019140424f326c9f09b0d4ef964f7989c7975439b3c91d0"}
+_ATTRIBUTE_EXTRACTION = {**_EXTRACTION_SOURCE, "MetaParser": "9bf504f887e7bb8eba36d0895b0dea70fa955b2fb2636300f21ba0f949ec7ead"}
 _MISSING = object()
 
 
@@ -141,9 +146,11 @@ def resolve_site_runtime_policy(module, *, audit_options=_MISSING):
     if audit_options is not _MISSING and (type(audit_options) is not dict or audit_options):
         return policy
     audit = getattr(module, "audit", None)
-    body_variant = _known(audit, "audit", _BODY_SOURCE)
+    attribute_variant = _known(audit, "audit", _ATTRIBUTE_SOURCE)
+    body_variant = attribute_variant or _known(audit, "audit", _BODY_SOURCE)
     attempt_variant = body_variant or _known(audit, "audit", _ATTEMPT_SOURCE)
-    sources = _BODY_SOURCE if body_variant else _ATTEMPT_SOURCE if attempt_variant else _SOURCE
+    sources = (_ATTRIBUTE_SOURCE if attribute_variant else _BODY_SOURCE if body_variant
+               else _ATTEMPT_SOURCE if attempt_variant else _SOURCE)
     audit_limits = ("max_http_attempts", "max_http_body_bytes") if body_variant else ("max_http_attempts",)
     budgets = ("budget", "body_budget") if body_variant else ("budget",)
     if attempt_variant and (audit_options is _MISSING
@@ -152,8 +159,8 @@ def resolve_site_runtime_policy(module, *, audit_options=_MISSING):
     if not _known(audit, "audit", sources):
         return policy
 
-    if not all(_known(audit.__globals__.get(name), name, _EXTRACTION_SOURCE)
-               for name in _EXTRACTION_SOURCE):
+    extraction = _ATTRIBUTE_EXTRACTION if attribute_variant else _EXTRACTION_SOURCE
+    if not all(_known(audit.__globals__.get(name), name, extraction) for name in extraction):
         return policy
 
     open_graph = audit.__globals__["open_graph_evidence"]

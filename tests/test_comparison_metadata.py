@@ -944,6 +944,9 @@ class ComparisonContractTests(unittest.TestCase):
                 else:
                     report = self.collect_html(ALL_HTML.replace("<title>Observed</title>", ""),
                                                truncated=name == "truncated")
+                # These immutable v1 examples contain no same-tag duplicates. Their
+                # historical containing capture had no attribute-policy marker.
+                report["capture"].pop("html_attribute_policy", None)
                 report["comparison"] = json.loads((ROOT / "tests/fixtures/comparison_metadata" /
                                             f"example-{name}.comparison.json").read_text())
                 report["tool_version"] = report["comparison"]["producer"]["tool_version"]

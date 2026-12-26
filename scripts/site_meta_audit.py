@@ -61,7 +61,10 @@ class MetaParser(HTMLParser):
             self._svg_depth += 1
         if tag in {"script", "style"}:
             self._raw_text_tag = tag
-        attr = {key.lower(): value or "" for key, value in attrs}
+        # HTML tokenization discards later attributes with the same name.
+        attr: dict[str, str] = {}
+        for key, value in attrs:
+            attr.setdefault(key.lower(), value or "")
         if tag in {"head", "body"}:
             self._location = tag
         elif tag == "base" and self._location == "head" and self.base_href is None:
@@ -711,7 +714,8 @@ def audit(url: str, *, max_http_attempts: int | None = None, max_http_body_bytes
     collected_at = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
     page = fetch(url, **options)
     result = {"url": redact_url(url), "collected_at": collected_at,
-              "capture": {"scope": "raw_html", "body_truncated": page.get("body_truncated"), "rendered": False},
+              "capture": {"scope": "raw_html", "body_truncated": page.get("body_truncated"), "rendered": False,
+                          "html_attribute_policy": "first_wins"},
               "page": {key: value for key, value in page.items() if key != "body"}, "findings": []}
     if page.get("status") != "ok":
         result["findings"].append({"code": "page_fetch_error", "severity": "error", "confidence": "Confirmed",

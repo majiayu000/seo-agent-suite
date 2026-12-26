@@ -149,6 +149,8 @@ def build_site_comparison_metadata(result, requested_url, runtime_policy):
     """
     result = _mapping(result)
     limits, headers, verified = _policy(runtime_policy)
+    attribute_policy = _mapping(result.get("capture")).get("html_attribute_policy", _MISSING)
+    revision = "2" if attribute_policy == "first_wins" else "1"
     target, redaction = _target(result, requested_url)
     problem, truncated = _capture_state(result)
     checks = _mapping(result.get("checks"))
@@ -205,9 +207,9 @@ def build_site_comparison_metadata(result, requested_url, runtime_policy):
     return {
         "contract_version": "1.0",
         "producer": {"id": "seo-agent-suite/site-meta", "tool_version": __version__,
-                     "report_schema_version": SCHEMA_VERSION, "ruleset_id": "site.raw_html.presence", "ruleset_version": "1"},
+                     "report_schema_version": SCHEMA_VERSION, "ruleset_id": "site.raw_html.presence", "ruleset_version": revision},
         "target": target,
-        "scope": {"method": "raw_html_lexical_presence_v1", "rendered": False,
+        "scope": {"method": f"raw_html_lexical_presence_v{revision}", "rendered": False,
                   "subject_ids": ["page"], "rule_ids": [r for r, _ in RULES],
                   "limits": limits, "request_headers": headers, "resources": "excluded", "adapters": [],
                   "configuration_status": "verified" if verified else "unknown"},
@@ -246,6 +248,9 @@ def validate_site_comparison_metadata(report, requested_url=_MISSING, runtime_po
         return ["missing comparison metadata"]
     metadata = report["comparison"]
     errors = []
+    capture = _mapping(report.get("capture"))
+    if "html_attribute_policy" in capture and capture["html_attribute_policy"] != "first_wins":
+        errors.append("unsupported HTML attribute policy")
     target = _mapping(metadata.get("target"))
     scope = _mapping(metadata.get("scope"))
     provenance = _mapping(metadata.get("provenance"))
