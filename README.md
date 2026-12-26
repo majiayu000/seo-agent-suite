@@ -312,7 +312,12 @@ The page report adds `assessment` and `findings` alongside the presence checks:
 - `assessment.canonical` distinguishes missing, invalid, conflicting, self,
   other, and unknown HTML declarations using the final URL and document base.
   Host case, default ports and unreserved percent escapes are normalized for
-  comparison. A different canonical target is a warning to review intent,
+  comparison. [Google ignores canonical annotations](https://developers.google.com/search/docs/crawling-indexing/consolidate-duplicate-urls)
+  with an explicit `hreflang`, `lang`, `media`, or `type` attribute. The assessment
+  excludes those links from its targets; `ignored_alternate_indexes` identifies
+  their zero-based positions in `canonicals`. Raw declarations and the lexical
+  presence check are unchanged, so a canonical link can be present even when
+  there is no applicable HTML target. A different canonical target is a warning to review intent,
   not an invalid-URL verdict. HTTP Link canonical headers remain evidence for
   manual review and make the overall canonical assessment unknown.
 - `assessment.json_ld_parse_valid` reports JSON parsing only: `null` when absent
