@@ -60,7 +60,7 @@ def composed_checkout():
         # Runtime recognition and the frozen whole-file checks remain unchanged.
         site = root / "scripts/site_meta_audit.py"
         fixture_dir = ROOT / "tests/fixtures/comparison_metadata"
-        for filename in ("robots-sitemap-coverage.json", "robots-directive-scope.json",
+        for filename in ("canonical-link-relations.json", "robots-sitemap-coverage.json", "robots-directive-scope.json",
                          "sitemap-entry-locations.json"):
             entry, = json.loads((fixture_dir / filename).read_text())
             if hashlib.sha256(site.read_bytes()).hexdigest() == entry["after_sha256"]:
