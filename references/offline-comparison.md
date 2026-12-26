@@ -47,7 +47,9 @@ The existing P05 `validate_site_comparison_metadata` validates each **containing
 report**, not just a detached metadata block. The comparator does not retrofit
 or infer missing comparison metadata. It currently supports the installed tool
 version and metadata contract 1.0, report schema 1.0, site-meta producer,
-raw_html_lexical_presence_v1 method, and site.raw_html.presence revision 1.
+matching raw_html_lexical_presence method and site.raw_html.presence revision
+(v1 with v1, or v2 with v2). Revision 2 keeps the first same-tag attribute;
+never treat a parsing-policy change as a site improvement or regression.
 
 Both reports must have exactly the supported five sorted unique rule/page rows,
 resolvable same-report evidence and unique legacy finding links, exact usable

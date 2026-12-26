@@ -23,8 +23,12 @@ require a method/ruleset revision, not just a tool version change.
 
 ## Identity, scope and completeness
 
-Producer `seo-agent-suite/site-meta`, ruleset `site.raw_html.presence` revision
-`1`, method `raw_html_lexical_presence_v1`, subject `page`. All five sorted rows
+Producer `seo-agent-suite/site-meta`, ruleset `site.raw_html.presence`, subject `page`.
+Revision 2 (`raw_html_lexical_presence_v2`) keeps the first occurrence of an
+attribute on each HTML start tag, even when its value is empty. Capture records
+`html_attribute_policy: first_wins`. Revision 1 used the last duplicate and did
+not record the marker. Reports from different revisions are incomparable; the
+order of separate metadata elements is unchanged. All five sorted rows
 are present on every report, including fetch errors and non-HTML responses.
 
 The exact tuple is (original requested URL, successfully observed effective
@@ -63,8 +67,7 @@ can coexist with robots/sitemap failures or capped discovery.
 
 ## Semantic validation and future consumption
 
-The adjacent schema is intentionally only for the comparison block; the legacy
-envelope remains open. Schema validation cannot establish semantic consistency.
+The [revision 1 schema](comparison-metadata.schema.json) and [revision 2 schema](comparison-metadata-v2.schema.json) describe only the comparison block; the legacy envelope remains open. Schema validation cannot establish semantic consistency.
 The dependency-free validator checks closed block fields and strict types,
 unique complete sorted inventory, containing producer/schema/target agreement,
 identity/provenance, capture/outcome/reason consistency, configuration null
