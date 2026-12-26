@@ -520,6 +520,49 @@ def canonical_key(url: str) -> tuple:
             robots_path(parsed.path or "/"), robots_path(parsed.query))
 
 
+def http_link_has_canonical(header: str) -> bool:
+    """Recognize the canonical relation without interpreting link targets."""
+    # Delimiters inside a target URI or quoted parameter are data. Only the
+    # first rel parameter of each link-value applies (RFC 8288 section 3.3).
+    start = 0
+    target_field = True
+    valid_target = seen_rel = False
+    closing = None
+    escaped = False
+    for end, char in enumerate(header + ","):
+        if closing is not None:
+            if escaped:
+                escaped = False
+            elif closing == '"' and char == "\\":
+                escaped = True
+            elif char == closing:
+                closing = None
+            continue
+        if char in {'"', "<"}:
+            closing = '"' if char == '"' else ">"
+            continue
+        if char not in {",", ";"}:
+            continue
+        field = header[start:end].strip(" \t")
+        start = end + 1
+        if target_field:
+            valid_target = field.startswith("<") and field.endswith(">")
+            seen_rel = False
+        elif valid_target and not seen_rel:
+            name, equals, value = field.partition("=")
+            if equals and name.strip(" \t").lower() == "rel":
+                seen_rel = True
+                value = value.strip(" \t")
+                if len(value) >= 2 and value[0] == value[-1] == '"':
+                    relations = re.split(r"[ \t]+", re.sub(r"\\(.)", r"\1", value[1:-1]))
+                else:
+                    relations = [value]
+                if any(relation.lower() == "canonical" for relation in relations):
+                    return True
+        target_field = char == ","
+    return False
+
+
 def canonical_assessment(result: dict) -> dict:
     declarations = result["canonicals"]
     targets = []
@@ -538,9 +581,8 @@ def canonical_assessment(result: dict) -> dict:
             targets.append(urllib.parse.urldefrag(target)[0])
     targets = list({canonical_key(target): target for target in targets}.values())
     complete = not result["capture"]["body_truncated"] and result["page"].get("http_status") != 206
-    # HTTP Link declarations are retained, but aren't parsed by this HTML check.
-    headers_need_review = any(re.search(r'\brel\s*=\s*(?:"[^"\n]*\bcanonical\b|canonical(?:\s|;|,|$))', header, re.I)
-                              for header in result["page"].get("link_headers", []))
+    # HTTP canonical targets remain raw evidence for manual review.
+    headers_need_review = any(http_link_has_canonical(header) for header in result["page"].get("link_headers", []))
     if invalid:
         status = "invalid"
     elif len(targets) > 1:
