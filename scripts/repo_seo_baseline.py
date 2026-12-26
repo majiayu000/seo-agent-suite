@@ -640,8 +640,8 @@ def collect_community_files(root: Path, max_input_bytes: int | None = None) -> d
     }
     template_candidates = sorted(
         str(path.relative_to(root)) for path in issue_templates.iterdir()
-        if path.is_file() and path.suffix.lower() in {".md", ".yml", ".yaml"}
-        and path.name.lower() not in {"config.yml", "config.yaml"} and path.stat().st_size > 0
+        if path.is_file() and path.suffix.lower() in {".md", ".yml"}
+        and path.name.lower() != "config.yml" and path.stat().st_size > 0
     ) if issue_templates.is_dir() else []
     return {
         **{key: bool(value) for key, value in paths.items()},
