@@ -29,6 +29,30 @@ class ShipwiseValueTests(unittest.TestCase):
                 self.assertEqual(result["checks"]["keywords"]["status"], "error")
                 self.assertIn("invalid", result["checks"]["keywords"]["reason"])
 
+    def test_social_image_is_optional_but_declared_values_must_be_boolean(self):
+        cases = [
+            (None, "error", "warning", False), ("false", "error", "warning", False),
+            ("true", "ok", "warning", False), ("'false'", "error", None, True),
+            ('"true"', "error", None, True), ("null", "error", None, True),
+            ("[]", "error", None, True), ("1", "error", None, True),
+        ]
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            project = root / "project.yaml"
+            for raw, status, severity, is_invalid in cases:
+                with self.subTest(raw=raw):
+                    field = "" if raw is None else f"  social_image_set: {raw}\n"
+                    project.write_text("discoverability:\n" + field, encoding="utf-8")
+                    result = repo.evaluate_shipwise_project(root, project)
+                    check = result["checks"]["social_image_set"]
+                    self.assertEqual(check["status"], status)
+                    self.assertEqual(check.get("severity"), severity)
+                    self.assertEqual(check["evidence"], result["discoverability"].get("social_image_set"))
+                    errors = repo.collect_errors({"shipwise": result})
+                    self.assertEqual(any(e.get("check") == "social_image_set" for e in errors), is_invalid)
+                    if is_invalid:
+                        self.assertIn("must be a boolean", check["reason"])
+
     def test_valid_keywords_keep_submitted_evidence(self):
         result = self.evaluate(["'  synthetic term  '", "second"])
         self.assertEqual(result["checks"]["keywords"]["status"], "ok")
