@@ -380,7 +380,9 @@ than modifying the audited project's lockfile. Crate identity and published
 version come from the crates.io API, with local version differences kept
 separate from fetch success. npm responses must also identify the exact package.
 For both registries, `repository_matches` compares the package's declared
-repository with the audited GitHub repository or origin remote: `true` is a
+repository with the host-qualified URL reported by `gh repo view`, falling back
+to the origin remote when that URL is unavailable. An owner/name alone does
+not identify a host. In this comparison, `true` is a
 matching source URL, `false` is a different declared repository, and `null` means
 the relationship cannot be established. Findings retain unverified associations.
 This does not authenticate publishers, inspect artifacts or prove installation;

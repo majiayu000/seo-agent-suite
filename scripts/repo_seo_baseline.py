@@ -971,15 +971,18 @@ def main() -> int:
         ]
     except ValueError as exc:
         parser.error(str(exc))
-    repo_view = run_cmd(["gh", "repo", "view", "--json", "nameWithOwner,description,homepageUrl,repositoryTopics,visibility,defaultBranchRef"], cwd=root)
+    repo_view = run_cmd(["gh", "repo", "view", "--json", "nameWithOwner,url,description,homepageUrl,repositoryTopics,visibility,defaultBranchRef"], cwd=root)
     remote = run_cmd(["git", "remote", "get-url", "origin"], cwd=root)
     expected_repository = (remote.get("stdout") or None) if remote.get("status") == "ok" else None
     github_homepages = []
     if repo_view.get("status") == "ok":
         try:
             github = json.loads(repo_view.get("stdout", ""))
-            if isinstance(github, dict) and isinstance(github.get("nameWithOwner"), str):
-                expected_repository = "https://github.com/" + github["nameWithOwner"]
+            # A slug is not host-qualified (GitHub Enterprise can use the
+            # same owner/name as github.com). Retain origin if gh lacks a URL.
+            repo_url = github.get("url") if isinstance(github, dict) else None
+            if normalize_homepage(repo_url):
+                expected_repository = repo_url
             homepage = normalize_homepage(github.get("homepageUrl"), strict=True, label="GitHub homepage") if isinstance(github, dict) else None
             if homepage:
                 github_homepages.append(homepage)
