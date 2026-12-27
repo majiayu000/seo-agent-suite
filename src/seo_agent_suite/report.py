@@ -192,6 +192,11 @@ def findings_from_site_audit(result: Mapping[str, Any]) -> list[dict[str, Any]]:
 
 
 def _repo_error_action(root: str, evidence: Mapping[str, Any], error: Mapping[str, Any]) -> dict[str, str]:
+    option = error.get("path")
+    if error.get("surface") == "manifest" and option in ("--npm", "--crate"):
+        # Rejected option values are not recorded. Omitting the selector would
+        # recheck different inputs and can report success without any repair.
+        return {"summary": f"Correct the package name passed to {option} and re-run the original command with its other options."}
     args = ["seo-agent", "repo-baseline", "--root", root]
     limit = evidence.get("max_input_bytes")
     if type(limit) is int and limit >= 0:
