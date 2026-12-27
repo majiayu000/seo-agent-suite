@@ -444,11 +444,21 @@ def first_readme_heading(lines: list[str]) -> str | None:
     return None
 
 
+# Exclude common image assets by filename before opening README candidates.
+# Keep extensionless, localized and less common text document names eligible.
+_README_IMAGE_SUFFIXES = {
+    ".avif", ".bmp", ".gif", ".heic", ".heif", ".ico", ".jpeg", ".jpg",
+    ".jxl", ".png", ".svg", ".svgz", ".tif", ".tiff", ".webp",
+}
+
+
 def readme_candidates(root: Path) -> list[Path]:
     """Discover README paths without opening or parsing their contents."""
     return sorted(
         path for directory in (root, root / ".github", root / "docs")
-        for path in directory.glob("*") if path.name.lower().startswith("readme") and path.is_file()
+        for path in directory.glob("*")
+        if path.name.lower().startswith("readme") and path.suffix.lower() not in _README_IMAGE_SUFFIXES
+        and path.is_file()
     )
 
 
