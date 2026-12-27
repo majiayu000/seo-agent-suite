@@ -53,6 +53,32 @@ class JsonLdContextEvidenceTests(unittest.TestCase):
         self.assertEqual(row["types"], ["Article", "Thing", "Person"])
         self.assertEqual(row["ids"], ["#story", "#author"])
 
+    def test_literal_datatypes_are_not_node_types(self):
+        row = self.capture({
+            "@id": "#product", "@type": "Product",
+            "price": {"@value": "12.00", "@type": "xsd:decimal"},
+            "released": {"@value": "2024-01-01", "@type": "xsd:date"},
+        })
+        self.assertEqual(row["types"], ["Product"])
+        self.assertEqual(row["ids"], ["#product"])
+
+    def test_json_literal_payload_is_opaque_but_graph_siblings_remain(self):
+        row = self.capture({"@graph": [
+            {"@type": "Article", "@id": "#story", "sample": {
+                "@type": "@json", "@value": [
+                    {"@type": "Sample", "@id": "#not-a-node"},
+                    {"child": {"@type": "NestedSample", "@id": "#also-literal"}},
+                ],
+            }},
+            {"@id": "#author", "@type": "Person"},
+        ]})
+        self.assertEqual(row["types"], ["Article", "Person"])
+        self.assertEqual(row["ids"], ["#story", "#author"])
+
+    def test_empty_literals_are_identified_by_keyword_presence(self):
+        row = self.capture([{"@value": value, "@type": "@json"} for value in (None, "", False, [])])
+        self.assertEqual(row, {"status": "parsed", "top_level": "array", "types": [], "ids": []})
+
     def test_context_only_json_is_still_parsed_and_present(self):
         row = self.capture({"@context": {"site": {"@id": "schema:url", "@type": "@id"}}})
         self.assertEqual(row, {"status": "parsed", "top_level": "object", "types": [], "ids": []})

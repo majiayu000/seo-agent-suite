@@ -158,6 +158,10 @@ def json_ld_evidence(body: str) -> dict:
         if isinstance(node, list):
             pending.extend(reversed(node))
         elif isinstance(node, dict):
+            # A value object's @type is a literal datatype, not a node type.
+            # With @json, even a nested object containing @id is opaque data.
+            if "@value" in node:
+                continue
             types = node.get("@type", [])
             for item in types if isinstance(types, list) else [types]:
                 if isinstance(item, str) and item not in evidence["types"]:
