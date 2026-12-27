@@ -154,6 +154,10 @@ def build_site_comparison_metadata(result, requested_url, runtime_policy):
     # Earlier decoders can disagree on all five signals for these same bytes.
     if {"html_bom_encoding", "html_meta_encoding_override"}.intersection(_mapping(result.get("page"))):
         verified = False
+    # Older stdlib tokenizers could promote apparent tags in a textarea to
+    # genuine presence signals. Do not compare affected captures under v2.
+    if "textarea_markup_text" in _mapping(result.get("capture")):
+        verified = False
     attribute_policy = _mapping(result.get("capture")).get("html_attribute_policy", _MISSING)
     revision = "2" if attribute_policy == "first_wins" else "1"
     target, redaction = _target(result, requested_url)
