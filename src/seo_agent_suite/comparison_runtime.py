@@ -66,6 +66,9 @@ _REDACTION_SOURCE = {
 # the reviewed audit and parser paired; never grant v2 recognition to a mixed
 # historical/current implementation.
 _ATTRIBUTE_SOURCE = {**_BODY_SOURCE, "audit": "2e7998892df98b599019140424f326c9f09b0d4ef964f7989c7975439b3c91d0"}
+# The bodyless-status guard leaves the runtime policy unchanged. The comparison
+# builder rejects 204/205 from historical and current reports alike.
+_BODYLESS_SOURCE = {**_ATTRIBUTE_SOURCE, "audit": "57038d710042510fb51d676f4c75697c78d221eae4a87b1714ab6d91b93d197f"}
 _ATTRIBUTE_EXTRACTION = {**_EXTRACTION_SOURCE, "MetaParser": "9bf504f887e7bb8eba36d0895b0dea70fa955b2fb2636300f21ba0f949ec7ead"}
 # Both v2 parsers extract the same five lexical presence signals. The second
 # only distinguishes an omitted body after a closed head for location evidence.
@@ -152,10 +155,11 @@ def resolve_site_runtime_policy(module, *, audit_options=_MISSING):
     if audit_options is not _MISSING and (type(audit_options) is not dict or audit_options):
         return policy
     audit = getattr(module, "audit", None)
-    attribute_variant = _known(audit, "audit", _ATTRIBUTE_SOURCE)
+    attribute_source = _BODYLESS_SOURCE if _known(audit, "audit", _BODYLESS_SOURCE) else _ATTRIBUTE_SOURCE
+    attribute_variant = _known(audit, "audit", attribute_source)
     body_variant = attribute_variant or _known(audit, "audit", _BODY_SOURCE)
     attempt_variant = body_variant or _known(audit, "audit", _ATTEMPT_SOURCE)
-    sources = (_ATTRIBUTE_SOURCE if attribute_variant else _BODY_SOURCE if body_variant
+    sources = (attribute_source if attribute_variant else _BODY_SOURCE if body_variant
                else _ATTEMPT_SOURCE if attempt_variant else _SOURCE)
     audit_limits = ("max_http_attempts", "max_http_body_bytes") if body_variant else ("max_http_attempts",)
     budgets = ("budget", "body_budget") if body_variant else ("budget",)

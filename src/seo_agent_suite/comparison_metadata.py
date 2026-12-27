@@ -116,7 +116,9 @@ def _capture_state(report):
     status = page.get("http_status")
     if page.get("status") == "error" or (type(status) is int and not 200 <= status < 300):
         return "page_fetch_error", False
-    if not _fetch_ok(page):
+    # A successful 204/205 identifies the URL, but supplies no representation
+    # to evaluate. Enforce this even for a stored report claiming raw_html.
+    if not _fetch_ok(page) or status in {204, 205}:
         return "missing_capture_evidence", False
     media = page.get("content_type")
     encoding = page.get("content_encoding", _MISSING)

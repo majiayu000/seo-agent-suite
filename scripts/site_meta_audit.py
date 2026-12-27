@@ -806,8 +806,15 @@ def audit(url: str, *, max_http_attempts: int | None = None, max_http_body_bytes
 
     media_type = str(page.get("content_type") or "").split(";", 1)[0].strip().lower()
     encoded = encoded_resource(page)
-    if encoded or media_type not in {"text/html", "application/xhtml+xml"}:
+    # A Content-Type header can describe a representation without supplying it.
+    # HTTP 204 and 205 carry no content (RFC 9110 §§15.3.5–6).
+    if page.get("http_status") in {204, 205}:
+        reason = "no_response_content"
+    elif encoded or media_type not in {"text/html", "application/xhtml+xml"}:
         reason = "unsupported_encoding" if encoded else "non_html" if media_type else "unknown_media_type"
+    else:
+        reason = None
+    if reason is not None:
         result["capture"]["scope"] = "raw_response"
         result["findings"].append({"code": "html_metadata_unavailable", "severity": "warning", "confidence": "Confirmed",
                                    "message": f"HTML metadata checks were skipped ({reason}); no missing-metadata verdict is made.",
