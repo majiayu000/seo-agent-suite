@@ -57,8 +57,12 @@ requested/effective URL identity, verified configuration, complete collection,
 and complete pass/fail evaluations. Producer, target, contract and scope must
 match across the entire pair. URLs are compared exactly, including query order,
 fragments, spelling and redirects. Scope changes include body/time/redirect
-limits and request headers. Timestamp, prose, severity, and legacy SEO status
-are not identity keys or completeness gates.
+limits and request headers. An `execution` record identifies a run outside
+the supported default collection policy, even if no allowance was exhausted.
+A copied default comparison block cannot make that run comparable. This
+consistency check cannot detect a removed record or authenticate a capture.
+Timestamp, prose, severity, and legacy SEO status are not identity keys or
+completeness gates.
 
 Missing/duplicate/unknown evaluations, skip, failed/truncated capture, unsupported
 versions, unknown configuration, changed inventory, target, redirect or scope
