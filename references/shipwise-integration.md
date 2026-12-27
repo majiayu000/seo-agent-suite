@@ -68,7 +68,9 @@ The script records the declared `discoverability:` block and local community
 file candidates. Invalid declared types, malformed topic/keyword values, the
 20-topic maximum, URL credentials and missing README/license candidates retain
 top-level `errors` and a non-zero exit code. Topics have no minimum.
-Use single-line values in this block. The collector rejects YAML literal (`|`)
+Use single-line values in this block. LF, CRLF and CR delimit physical lines;
+Unicode NEL (U+0085), LINE SEPARATOR (U+2028) and PARAGRAPH SEPARATOR (U+2029)
+inside a value or comment do not start a new field. The collector rejects YAML literal (`|`)
 and folded (`>`) block scalars rather than treating their headers as text.
 
 Optional description/keyword wording, an absent project homepage, custom social
