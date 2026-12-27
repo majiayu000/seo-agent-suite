@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import base64
+import codecs
 import http.client
 import ipaddress
 import re
@@ -713,8 +714,16 @@ def fetch_public_url(
     body = result.get("body") or b""
     body_truncated = len(body) > max_body_bytes or result.get("reason_code") == "http_body_budget_exhausted"
     body = body[:max_body_bytes]
-    charset = charset_from_content_type(content_type)
-    if charset is None and (not content_type or content_type.split(";", 1)[0].strip().lower() in {"text/html", "application/xhtml+xml"}):
+    media_type = (content_type or "").split(";", 1)[0].strip().lower()
+    # For HTML a leading Unicode signature outranks HTTP and in-document
+    # declarations. These codecs consume only the signature, not later U+FEFF.
+    bom_encoding = None
+    if media_type == "text/html" and body.startswith(codecs.BOM_UTF8):
+        bom_encoding = "utf-8-sig"
+    elif media_type == "text/html" and body.startswith((codecs.BOM_UTF16_LE, codecs.BOM_UTF16_BE)):
+        bom_encoding = "utf-16"
+    charset = bom_encoding or charset_from_content_type(content_type)
+    if charset is None and (not content_type or media_type in {"text/html", "application/xhtml+xml"}):
         charset = charset_from_html(body)
     charset = charset or "utf-8"
     try:
@@ -728,6 +737,7 @@ def fetch_public_url(
         "content_type": content_type,
         "content_encoding": result.get("content_encoding"),
         "body": decoded_body,
+        **({"html_bom_encoding": bom_encoding} if bom_encoding else {}),
         "body_truncated": body_truncated,
         "collected_at": result["collected_at"],
         "redirects": result["redirects"],

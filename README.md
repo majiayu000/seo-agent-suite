@@ -243,6 +243,11 @@ metadata or heading text. Rendered template/shadow-tree content and CSS
 visibility require the separate rendered-DOM workflow; this collector is not
 a full HTML5 DOM parser. An omitted `<head>` is supported until body content
 starts. HTML checks require an HTML/XHTML Content-Type and an unencoded body.
+For `text/html`, a leading UTF-8 or UTF-16 byte-order mark selects the decoding
+before the HTTP or meta charset and does not become page text. Without a mark,
+the HTTP charset still takes precedence over a meta declaration.
+The selected BOM codec is recorded in `page.html_bom_encoding`. Such reports
+are not comparable under revisions 1 and 2, which did not specify this decoding.
 Non-HTML, unknown-type, and compressed responses report HTML checks as unavailable
 without inventing missing titles or malformed structured data. Applicable
 `X-Robots-Tag` headers are still assessed. Compressed robots/sitemaps are marked

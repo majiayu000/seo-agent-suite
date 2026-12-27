@@ -70,6 +70,9 @@ _ATTRIBUTE_EXTRACTION = {**_EXTRACTION_SOURCE, "MetaParser": "9bf504f887e7bb8eba
 # Both v2 parsers extract the same five lexical presence signals. The second
 # only distinguishes an omitted body after a closed head for location evidence.
 _BODY_LOCATION_PARSER = {"MetaParser": "cc659fc2c36ad0d20c82afcee1fc35ed82d35584ded95f3a87a05f266fe07338"}
+# A BOM-aware collector has the same no-option runtime settings. Comparisons
+# separately exclude pages for which the signature actually selected decoding.
+_HTML_BOM_SOURCE = {"fetch_public_url": "c278fe8a094f3bb29f9f4ff9b3762aec703161d7299b9bf0fbe99b55b55b92a3"}
 _MISSING = object()
 
 
@@ -179,7 +182,10 @@ def resolve_site_runtime_policy(module, *, audit_options=_MISSING):
         return policy
 
     def known(function, name):
-        return (_known(function, name, sources)
+        recognized = _known(function, name, sources)
+        if not recognized and attribute_variant and name == "fetch_public_url":
+            recognized = _known(function, name, _HTML_BOM_SOURCE)
+        return (recognized
                 and (not attempt_variant or name == "default_request_headers"
                      or all(_bound_default(function, parameter) is None for parameter in budgets)))
     fetch = audit.__globals__.get("fetch")
