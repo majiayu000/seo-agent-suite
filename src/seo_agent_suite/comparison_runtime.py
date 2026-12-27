@@ -76,6 +76,7 @@ _BODY_LOCATION_PARSER = {"MetaParser": "cc659fc2c36ad0d20c82afcee1fc35ed82d35584
 # A BOM-aware collector has the same no-option runtime settings. Comparisons
 # separately exclude pages for which the signature actually selected decoding.
 _HTML_BOM_SOURCE = {"fetch_public_url": "c278fe8a094f3bb29f9f4ff9b3762aec703161d7299b9bf0fbe99b55b55b92a3"}
+_HTML_META_UTF16_SOURCE = {"fetch_public_url": "b8e411b31f7ce407ae9b32d37f26c5ebabd162086de08b161bae419bd32adf83"}
 _MISSING = object()
 
 
@@ -188,7 +189,7 @@ def resolve_site_runtime_policy(module, *, audit_options=_MISSING):
     def known(function, name):
         recognized = _known(function, name, sources)
         if not recognized and attribute_variant and name == "fetch_public_url":
-            recognized = _known(function, name, _HTML_BOM_SOURCE)
+            recognized = _known(function, name, _HTML_BOM_SOURCE) or _known(function, name, _HTML_META_UTF16_SOURCE)
         return (recognized
                 and (not attempt_variant or name == "default_request_headers"
                      or all(_bound_default(function, parameter) is None for parameter in budgets)))
