@@ -390,7 +390,7 @@ class RepoRegressions(unittest.TestCase):
                 (root / 'package.json').write_text('{"name":"demo","version":"1.0.0"}')
                 def command(args, **kwargs):
                     if args[:3] == ['gh', 'repo', 'view']:
-                        return {'status': 'ok', 'stdout': '{"nameWithOwner":"fixture/current"}'}
+                        return {'status': 'ok', 'stdout': '{"nameWithOwner":"fixture/current","url":"https://github.com/fixture/current"}'}
                     if args[0] == 'npm':
                         return {'status': 'ok', 'stdout': json.dumps({
                             'name': 'demo', 'version': '1.0.0', 'repository': declared})}
@@ -401,6 +401,42 @@ class RepoRegressions(unittest.TestCase):
                 finding = next(f for f in payload['findings'] if f['id'] == 'repo.registry.npm.demo')
                 self.assertEqual(finding['status'], 'pass' if matches else 'unknown')
                 self.assertNotEqual(finding['status'], 'fail')
+
+    def test_registry_relationship_keeps_gh_host_or_falls_back_to_origin(self):
+        slug = 'fixture/current'
+        public = 'https://github.com/' + slug
+        enterprise = 'https://forge.example/' + slug
+        origin = 'git@forge.example:' + slug + '.git'
+        for gh_url, remote, declared, expected, matches in (
+            (enterprise, origin, public, enterprise, False),
+            (enterprise, origin, enterprise + '.git', enterprise, True),
+            (None, origin, enterprise, origin, True),
+            ('bad-url', None, public, None, None),
+            (None, None, public, None, None),
+        ):
+            with self.subTest(gh_url=gh_url, remote=remote, declared=declared), tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                (root / 'package.json').write_text('{"name":"demo","version":"1.0.0"}')
+                def command(args, **kwargs):
+                    if args[:3] == ['gh', 'repo', 'view']:
+                        fields = args[args.index('--json') + 1].split(',')
+                        view = {'nameWithOwner': slug}
+                        if 'url' in fields and gh_url is not None:
+                            view['url'] = gh_url
+                        return {'status': 'ok', 'stdout': json.dumps(view)}
+                    if args[:4] == ['git', 'remote', 'get-url', 'origin'] and remote:
+                        return {'status': 'ok', 'stdout': remote}
+                    if args[0] == 'npm':
+                        return {'status': 'ok', 'stdout': json.dumps({
+                            'name': 'demo', 'version': '1.0.0', 'repository': declared})}
+                    return {'status': 'skipped'}
+                code, report, _, _ = self.run_main(root, command=command)
+                self.assertEqual(code, 0)
+                row = report['registry']['npm']['demo']
+                self.assertEqual(row['expected_repository'], expected)
+                self.assertIs(row['repository_matches'], matches)
+                finding = next(f for f in report['findings'] if f['id'] == 'repo.registry.npm.demo')
+                self.assertEqual(finding['status'], 'pass' if matches else 'unknown')
 
     def test_support_doc_alone_is_a_candidate_and_never_proof_of_usability(self):
         with tempfile.TemporaryDirectory() as tmp:
