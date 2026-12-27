@@ -1,0 +1,20 @@
+[
+  {
+    "path": "scripts/site_meta_audit.py",
+    "before_sha256": "9cbe08f64f637e90c1bee37218e6f30ec95d24c7e8da7c3bf949bc7ada746530",
+    "after_sha256": "acb4942e28c45e945697958e59c6be668046fa4abee1644468e9a7ed50407600",
+    "hunks": [
+      {
+        "before_start": 452,
+        "after_start": 452,
+        "before": [
+          "        parser.feed(str(item.get(\"body\") or \"\").strip())\n"
+        ],
+        "after": [
+          "        # Let XML recognize legal whitespace; stripping also repairs invalid documents.\n",
+          "        parser.feed(str(item.get(\"body\") or \"\"))\n"
+        ]
+      }
+    ]
+  }
+]

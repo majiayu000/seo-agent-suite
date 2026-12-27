@@ -64,7 +64,7 @@ def composed_checkout():
         entry, = json.loads((fixture_dir / bom_fixture).read_text())
         if hashlib.sha256((root / entry["path"]).read_bytes()).hexdigest() == entry["after_sha256"]:
             apply_body_fixture(root, reverse=True, filename=bom_fixture)
-        for filename in ("robots-physical-line-endings.json", "html-link-url-padding.json", "json-ld-context-evidence.json", "robots-leading-bom.json", "truncated-robots-sitemap-line.json", "robots-comment-html-sniff.json", "body-robots-meta.json", "google-canonical-qualifiers.json",
+        for filename in ("sitemap-xml-boundaries.json", "robots-physical-line-endings.json", "html-link-url-padding.json", "json-ld-context-evidence.json", "robots-leading-bom.json", "truncated-robots-sitemap-line.json", "robots-comment-html-sniff.json", "body-robots-meta.json", "google-canonical-qualifiers.json",
                          "html-attribute-precedence.json",
                          "canonical-link-relations.json",
                          "robots-sitemap-coverage.json", "robots-directive-scope.json", "sitemap-entry-locations.json"):

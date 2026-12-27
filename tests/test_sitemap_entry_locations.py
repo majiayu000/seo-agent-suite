@@ -36,6 +36,25 @@ class SitemapEntryLocationTests(unittest.TestCase):
             self.assertEqual(cli.main(["site-meta", URL, "--json"]), 0)
         return json.loads(out.getvalue())["checks"]["sitemap_xml"][0]
 
+    def test_xml_response_boundaries_are_not_repaired_before_validation(self):
+        root = f'<urlset xmlns="{NS}"/>'
+        declaration = '<?xml version="1.0"?>'
+        for xml in ("\n" + declaration + root, "\u00a0" + root, root + "\u00a0", root + "\x0b"):
+            with self.subTest(xml=xml):
+                result = self.observe(xml)
+                self.assertFalse(result["present"])
+                self.assertFalse(result["sitemap_evidence"]["well_formed"])
+                self.assertIn("error", result["sitemap_evidence"])
+
+    def test_legal_xml_boundary_whitespace_and_signature_still_parse(self):
+        root = f'<urlset xmlns="{NS}"/>'
+        for xml in (" \t\r\n" + root + "\n", '<?xml version="1.0"?>\n' + root,
+                    '\ufeff<?xml version="1.0"?>' + root):
+            with self.subTest(xml=xml):
+                result = self.observe(xml)
+                self.assertTrue(result["present"])
+                self.assertTrue(result["sitemap_evidence"]["well_formed"])
+
     def test_valid_image_sitemap_reports_one_page_location(self):
         xml = (f'<urlset xmlns="{NS}" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">'
                '<url><loc>https://example.invalid/gallery</loc>'
