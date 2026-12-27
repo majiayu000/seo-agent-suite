@@ -1,0 +1,25 @@
+[
+  {
+    "path": "scripts/site_meta_audit.py",
+    "before_sha256": "8d59686e7ac8b3bb7ecc20fce733fbb7418d6e88e2c20147346967926e3c6929",
+    "after_sha256": "353f1272032a58fefa98e547775231da9a77cf3cc5f3e142a40f8d2757df719c",
+    "hunks": [
+      {
+        "before_start": 250,
+        "after_start": 250,
+        "before": [
+          "                base = urllib.parse.urljoin(base_url, parser.base_href or \"\")\n",
+          "                evidence[\"resolved_url\"] = redact_url(urllib.parse.urljoin(base, href)) if href else None\n"
+        ],
+        "after": [
+          "                # Keep the lexical href above; only the URL input loses HTML\n",
+          "                # ASCII whitespace at its edges. A blank link supplies no target.\n",
+          "                html_space = \" \\t\\n\\f\\r\"\n",
+          "                base = urllib.parse.urljoin(base_url, (parser.base_href or \"\").strip(html_space))\n",
+          "                target = href.strip(html_space)\n",
+          "                evidence[\"resolved_url\"] = redact_url(urllib.parse.urljoin(base, target)) if target else None\n"
+        ]
+      }
+    ]
+  }
+]

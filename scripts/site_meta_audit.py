@@ -248,8 +248,12 @@ def link_evidence(parser: MetaParser, base_url: str, rel: str) -> list[dict]:
             href = item.get("href", "")
             evidence = {**item, "href": redact_url(href)}
             try:
-                base = urllib.parse.urljoin(base_url, parser.base_href or "")
-                evidence["resolved_url"] = redact_url(urllib.parse.urljoin(base, href)) if href else None
+                # Keep the lexical href above; only the URL input loses HTML
+                # ASCII whitespace at its edges. A blank link supplies no target.
+                html_space = " \t\n\f\r"
+                base = urllib.parse.urljoin(base_url, (parser.base_href or "").strip(html_space))
+                target = href.strip(html_space)
+                evidence["resolved_url"] = redact_url(urllib.parse.urljoin(base, target)) if target else None
             except ValueError:
                 evidence["resolved_url"] = None
                 evidence["resolution_error"] = "invalid document base or link URL"
