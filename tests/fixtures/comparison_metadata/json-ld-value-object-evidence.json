@@ -1,0 +1,20 @@
+[
+  {
+    "path": "scripts/site_meta_audit.py",
+    "before_sha256": "acb4942e28c45e945697958e59c6be668046fa4abee1644468e9a7ed50407600",
+    "after_sha256": "35ef2aed81c8af2c5320274cd651624ddbf31eec966fb87c36824c61a3f43d61",
+    "hunks": [
+      {
+        "before_start": 160,
+        "after_start": 160,
+        "before": [],
+        "after": [
+          "            # A value object's @type is a literal datatype, not a node type.\n",
+          "            # With @json, even a nested object containing @id is opaque data.\n",
+          "            if \"@value\" in node:\n",
+          "                continue\n"
+        ]
+      }
+    ]
+  }
+]
