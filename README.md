@@ -327,7 +327,9 @@ The page report adds `assessment` and `findings` alongside the presence checks:
   manual review and make the overall canonical assessment unknown.
 - `assessment.json_ld_parse_valid` reports JSON parsing only: `null` when absent
   or capture coverage is incomplete. A parsed value does not establish Schema.org
-  validity or rich-result eligibility. Title/description character lengths and
+  validity or rich-result eligibility. The lexical `json_ld[].types` and
+  `json_ld[].ids` lists skip `@context` term definitions; they do not resolve
+  aliases or fetch remote contexts. Title/description character lengths and
   nonempty H1 count are observations, without fixed length limits or a one-H1 gate.
 - Every finding has `severity`, `confidence` (`Confirmed`, `Likely`, or
   `Hypothesis`), a message and an evidence path. Observed noindex, Googlebot

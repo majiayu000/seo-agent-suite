@@ -1,0 +1,21 @@
+[
+  {
+    "path": "scripts/site_meta_audit.py",
+    "before_sha256": "1295706a83abdd7e46d74c6c84b0aea1c7122da55602e8ff09b690951f15a853",
+    "after_sha256": "8d59686e7ac8b3bb7ecc20fce733fbb7418d6e88e2c20147346967926e3c6929",
+    "hunks": [
+      {
+        "before_start": 166,
+        "after_start": 166,
+        "before": [
+          "            pending.extend(reversed(list(node.values())))\n"
+        ],
+        "after": [
+          "            # A context defines names/coercions. Its @id and @type entries\n",
+          "            # describe terms, not observed data in the JSON-LD document.\n",
+          "            pending.extend(node[key] for key in reversed(node) if key != \"@context\")\n"
+        ]
+      }
+    ]
+  }
+]

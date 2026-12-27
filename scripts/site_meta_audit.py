@@ -164,7 +164,9 @@ def json_ld_evidence(body: str) -> dict:
             identifier = node.get("@id")
             if isinstance(identifier, str) and identifier not in evidence["ids"]:
                 evidence["ids"].append(redact_url(identifier))
-            pending.extend(reversed(list(node.values())))
+            # A context defines names/coercions. Its @id and @type entries
+            # describe terms, not observed data in the JSON-LD document.
+            pending.extend(node[key] for key in reversed(node) if key != "@context")
     return evidence
 
 
