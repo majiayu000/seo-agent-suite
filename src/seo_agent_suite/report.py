@@ -182,11 +182,16 @@ def findings_from_site_audit(result: Mapping[str, Any]) -> list[dict[str, Any]]:
 
 def _repo_error_action(root: str, evidence: Mapping[str, Any], error: Mapping[str, Any]) -> dict[str, str]:
     args = ["seo-agent", "repo-baseline", "--root", root]
+    limit = evidence.get("max_input_bytes")
+    if type(limit) is int and limit >= 0:
+        args.extend(["--max-input-bytes", str(limit)])
+    elif "max_input_bytes" in evidence or error.get("reason_code") == "input_too_large":
+        # Older size errors do not record the allowance as structured data.
+        return {"summary": "Re-run the original repo baseline with the same --max-input-bytes and other options."}
     if error.get("surface") == "shipwise":
         shipwise = evidence.get("shipwise")
         record = shipwise.get("project_yaml") if isinstance(shipwise, Mapping) else None
-        if not isinstance(record, str) or not record or error.get("reason_code") == "input_too_large":
-            # No executable replay without the record and any applicable byte limit.
+        if not isinstance(record, str) or not record:
             return {"summary": "Re-run the original repo baseline with the same --project-yaml and any --max-input-bytes limit."}
         args.extend(["--project-yaml", record])
     return {

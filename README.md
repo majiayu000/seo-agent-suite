@@ -51,7 +51,9 @@ files directly read by the collector: JSON manifests, root Cargo/Python TOML,
 README candidates, and the selected Shipwise YAML. Oversized inputs are rejected
 before decoding/parsing (at most one extra byte is read to detect overflow),
 reported as collection errors, and make `--json` exit 1 while preserving valid
-sibling evidence. No truncated prefix is treated as a complete document.
+sibling evidence. No truncated prefix is treated as a complete document. When a limit is set,
+the report records it in `max_input_bytes` and includes it in generated repo
+error retest commands.
 
 This is not a total-memory, parser-depth, elapsed-time, subprocess-output, or
 network limit. Discovery and path/symlink behavior are unchanged. The MCP

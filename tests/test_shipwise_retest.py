@@ -1,4 +1,4 @@
-"""Replay the Shipwise finding against the selected record, even outside the repo."""
+"""Generated repo retests keep the evidence record and per-file admission limit."""
 import json
 import os
 from pathlib import Path
@@ -12,6 +12,10 @@ import unittest
 SRC = Path(__file__).resolve().parents[1] / "src"
 
 
+sys.path.insert(0, str(SRC))
+from seo_agent_suite.report import findings_from_repo_baseline
+
+
 def audit(root, args):
     process = subprocess.run(
         [sys.executable, "-m", "seo_agent_suite", *args], cwd=root,
@@ -21,7 +25,7 @@ def audit(root, args):
     return process.returncode, json.loads(process.stdout)
 
 
-class ShipwiseRetestTests(unittest.TestCase):
+class RepoRetestTests(unittest.TestCase):
     def test_retest_keeps_checking_the_record_until_the_field_is_fixed(self):
         for dirname in ("repo", "repo with spaces"):
             with self.subTest(dirname=dirname), tempfile.TemporaryDirectory() as tmp:
@@ -37,6 +41,7 @@ class ShipwiseRetestTests(unittest.TestCase):
                 row = next(item for item in first["findings"] if item["id"] == error_id)
                 command, *args = shlex.split(row["action"]["retest"])
                 self.assertEqual(command, "seo-agent")
+                self.assertNotIn("--max-input-bytes", args)
                 code, replay = audit(root, args)
                 self.assertEqual(code, 1)
                 self.assertEqual(replay["errors"], first["errors"])
@@ -58,8 +63,45 @@ class ShipwiseRetestTests(unittest.TestCase):
             self.assertEqual(code, 1)
             row = next(f for f in report["findings"] if f["surface"] == "shipwise")
             self.assertEqual(row["evidence"][0]["value"]["reason_code"], "input_too_large")
-            self.assertNotIn("retest", row["action"])
-            self.assertIn("--max-input-bytes", row["action"]["summary"])
+            command, *args = shlex.split(row["action"]["retest"])
+            self.assertEqual(command, "seo-agent")
+            self.assertEqual(args[args.index("--max-input-bytes") + 1], "0")
+            code, replay = audit(root, args)
+            self.assertEqual((code, replay["errors"]), (1, report["errors"]))
+
+    def test_manifest_and_readme_retests_keep_a_positive_limit(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp, "repo with spaces")
+            root.mkdir()
+            files = {"README.md": "# Demo", "package.json": "{}", "Cargo.toml": "# cargo",
+                     "pyproject.toml": "# python"}
+            for filename, text in files.items():
+                (root / filename).write_text(text + " " * 9, encoding="utf-8")
+            code, first = audit(root, ["repo", "--root", str(root), "--max-input-bytes", "8", "--json"])
+            self.assertEqual(code, 1)
+            self.assertEqual(first["max_input_bytes"], 8)
+            self.assertCountEqual([e["path"] for e in first["errors"]], files)
+            rows = [f for f in first["findings"] if f["surface"] in {"readme", "manifest"}]
+            self.assertEqual(len(rows), len(files))
+            commands = {f["action"]["retest"] for f in rows}
+            self.assertEqual(len(commands), 1)
+            command, *args = shlex.split(commands.pop())
+            self.assertEqual(command, "seo-agent")
+            code, replay = audit(root, args)
+            self.assertEqual((code, replay["errors"]), (1, first["errors"]))
+            for filename, text in files.items():
+                (root / filename).write_text(text, encoding="utf-8")
+            code, repaired = audit(root, args)
+            self.assertEqual((code, repaired["errors"]), (0, []))
+
+    def test_unrecorded_or_invalid_limits_cannot_produce_unbounded_retests(self):
+        for extra in ({}, {"max_input_bytes": False}, {"max_input_bytes": -1}, {"max_input_bytes": "8"}):
+            with self.subTest(extra=extra):
+                evidence = {"root": "/fixture", "errors": [{"surface": "readme", "path": "README.md",
+                            "reason_code": "input_too_large"}], **extra}
+                row = findings_from_repo_baseline(evidence)[0]
+                self.assertNotIn("retest", row["action"])
+                self.assertIn("--max-input-bytes", row["action"]["summary"])
 
 
 if __name__ == "__main__":

@@ -1042,6 +1042,8 @@ def main() -> int:
         "community_files": collect_community_files(root, args.max_input_bytes),
         "shipwise": shipwise,
     }
+    if args.max_input_bytes is not None:
+        evidence["max_input_bytes"] = args.max_input_bytes
     evidence = redact_evidence(evidence)
     errors = collect_errors(evidence)
     evidence["status"] = "error" if errors else "ok"
