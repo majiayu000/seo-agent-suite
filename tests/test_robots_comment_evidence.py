@@ -49,8 +49,29 @@ class RobotsCommentEvidenceTests(unittest.TestCase):
                 self.assertEqual(data["checks"]["sitemap_discovery"]["declaration_count"], 1)
                 self.assertIn("site.crawl.sitemap.present", [row["id"] for row in data["findings"]])
 
+    def test_leading_utf8_signature_preserves_first_line_sitemap_and_comments(self):
+        for first_line in ("Sitemap: " + MAP, "Sitemap: " + MAP + " # docs mention <HTML>",
+                           "# <HTML> is only a comment\nSitemap: " + MAP):
+            text = first_line + "\nUser-agent: *\nDisallow: /entry\n"
+            with self.subTest(first_line=first_line):
+                plain, plain_seen = self.report(text)
+                signed, signed_seen = self.report("\ufeff" + text)
+                self.assertIn(MAP, signed_seen)
+                self.assertEqual(signed_seen, plain_seen)
+                self.assertTrue(signed["checks"]["has_robots_txt"])
+                self.assertEqual(signed["checks"]["sitemap_discovery"], plain["checks"]["sitemap_discovery"])
+                self.assertEqual(signed["checks"]["sitemap_discovery"]["declaration_count"], 1)
+                self.assertIs(signed["assessment"]["crawl_access"]["Googlebot"]["allowed"], False)
+                self.assertIn("site.crawl.sitemap.present", [row["id"] for row in signed["findings"]])
+
+    def test_mark_inside_file_does_not_promote_a_sitemap_field(self):
+        data, seen = self.report("User-agent: *\n\ufeffSitemap: " + MAP + "\n")
+        self.assertNotIn(MAP, seen)
+        self.assertEqual(data["checks"]["sitemap_discovery"]["declaration_count"], 0)
+
     def test_real_html_and_html_media_remain_unavailable(self):
         for robots, media in (("<HTML><body>gone</body></HTML>\n" + RULES, "text/plain"),
+                              ("\ufeff<HTML>gone</HTML>\n" + RULES, "text/plain"),
                               ("<!-- #header --><HTML>gone</HTML>\n" + RULES, "text/plain"),
                               ("# <html>\n" + RULES, "text/html")):
             with self.subTest(media=media):
