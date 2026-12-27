@@ -38,9 +38,23 @@ except ModuleNotFoundError:  # pragma: no cover - Python <3.11 fallback
     tomllib = None
 
 
+# cwd does not override selectors exported by Git hooks or a caller using
+# another index/worktree. Let Git discover these paths from the audited root.
+_CHECKOUT_SELECTORS = {
+    "GIT_DIR", "GIT_WORK_TREE", "GIT_COMMON_DIR", "GIT_IMPLICIT_WORK_TREE",
+    "GIT_INDEX_FILE", "GIT_OBJECT_DIRECTORY", "GIT_ALTERNATE_OBJECT_DIRECTORIES",
+    "GIT_SHALLOW_FILE", "GIT_GRAFT_FILE", "GIT_REPLACE_REF_BASE", "GIT_PREFIX",
+    "GIT_NAMESPACE",
+}
+
+
 def run_cmd(args: list[str], cwd: Path | None = None, timeout: int = 20) -> dict:
     if not shutil.which(args[0]):
         return {"status": "skipped", "reason": f"{args[0]} not found"}
+    child_options = {}
+    if cwd is not None and args[0] in {"git", "gh"}:
+        ignored = _CHECKOUT_SELECTORS | ({"GH_REPO"} if args[0] == "gh" else set())
+        child_options["env"] = {k: v for k, v in os.environ.items() if k not in ignored}
     try:
         result = subprocess.run(
             args,
@@ -51,6 +65,7 @@ def run_cmd(args: list[str], cwd: Path | None = None, timeout: int = 20) -> dict
             capture_output=True,
             timeout=timeout,
             check=False,
+            **child_options,
         )
     except subprocess.TimeoutExpired:
         return {"status": "error", "reason": "timeout", "command": args}
