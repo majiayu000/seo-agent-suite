@@ -1,0 +1,59 @@
+[
+  {
+    "path": "scripts/site_meta_audit.py",
+    "before_sha256": "14b0022a67cf8f9edd72451dab7d312cc9d80c35014a8f31fb72ce598e1dc918",
+    "after_sha256": "a9a9bf3b0a3d759cf176db33359542ee3496c2a10eabfdeefb644372b58c170e",
+    "hunks": [
+      {
+        "before_start": 291,
+        "after_start": 291,
+        "before": [
+          "def resolve_html_link(base_url: str, reference: str) -> str:\n"
+        ],
+        "after": [
+          "def _join_html_path(base_url: str, reference: str) -> str:\n"
+        ]
+      },
+      {
+        "before_start": 314,
+        "after_start": 314,
+        "before": [],
+        "after": [
+          "\n",
+          "\n",
+          "def resolve_html_link(base_url: str, reference: str) -> str:\n",
+          "    \"\"\"Keep a defined-but-empty query when resolving an HTML link (RFC 3986 §5.2.2).\"\"\"\n",
+          "    resolved = _join_html_path(base_url, reference)\n",
+          "    ref_path_query, fragment_mark, fragment = reference.partition(\"#\")\n",
+          "    # Only a fragment-only or empty reference inherits the base query.\n",
+          "    source = ref_path_query or base_url.partition(\"#\")[0]\n",
+          "    _, query_mark, query = source.partition(\"?\")\n",
+          "    if query_mark and not query:\n",
+          "        # urljoin/urlunsplit can drop the delimiter or retain an old query.\n",
+          "        return resolved.partition(\"#\")[0].partition(\"?\")[0] + \"?\" + fragment_mark + fragment\n",
+          "    return resolved\n"
+        ]
+      },
+      {
+        "before_start": 636,
+        "after_start": 649,
+        "before": [
+          "            robots_path(parsed.path or \"/\"), robots_path(parsed.query))\n"
+        ],
+        "after": [
+          "            robots_path(parsed.path or \"/\"), \"?\" in url.partition(\"#\")[0], robots_path(parsed.query))\n"
+        ]
+      },
+      {
+        "before_start": 703,
+        "after_start": 716,
+        "before": [
+          "            targets.append(urllib.parse.urldefrag(target)[0])\n"
+        ],
+        "after": [
+          "            targets.append(target.partition(\"#\")[0])\n"
+        ]
+      }
+    ]
+  }
+]
