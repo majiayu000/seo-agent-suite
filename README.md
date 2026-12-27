@@ -303,6 +303,8 @@ The page report adds `assessment` and `findings` alongside the presence checks:
   Matching includes case-sensitive paths, query strings, UTF-8/percent escapes,
   `*`, and `$`. A robots 404/410 means no configured restriction. Other failed,
   HTML, or truncated robots responses leave permission `null` (unknown).
+  The audit reads CR, LF and CRLF as robots.txt line endings. A Unicode line
+  separator inside a comment does not introduce a rule or sitemap declaration.
   This is a local rule interpretation, not a live bot/CDN probe or cached-crawler
   decision. Blocking an AI bot is reported as information, not advice to allow it.
 - `assessment.indexing` evaluates robots/Googlebot meta declarations in both the HTML head

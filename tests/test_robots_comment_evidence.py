@@ -69,6 +69,27 @@ class RobotsCommentEvidenceTests(unittest.TestCase):
         self.assertNotIn(MAP, seen)
         self.assertEqual(data["checks"]["sitemap_discovery"]["declaration_count"], 0)
 
+    def test_unicode_separators_in_comments_do_not_create_directives(self):
+        for char in ("\u0085", "\u2028", "\u2029", "\v", "\f", "\x1c", "\x1d", "\x1e"):
+            with self.subTest(separator=ascii(char)):
+                robots = "User-agent: *\n# sample" + char + "Disallow: /entry" + char + "Sitemap: " + MAP
+                data, seen = self.report(robots)
+                self.assertTrue(data["checks"]["has_robots_txt"])
+                self.assertIs(data["assessment"]["crawl_access"]["Googlebot"]["allowed"], True)
+                self.assertEqual(data["checks"]["sitemap_discovery"]["declaration_count"], 0)
+                self.assertNotIn(MAP, seen)
+
+    def test_unicode_separators_do_not_end_comments_during_html_sniff(self):
+        for eol in ("\n", "\r", "\r\n"):
+            with self.subTest(eol=ascii(eol)):
+                robots = eol.join(("User-agent: *", "# sample\u2028<html>", "Disallow: /entry", "Sitemap: " + MAP))
+                data, seen = self.report(robots)
+                self.assertTrue(data["checks"]["has_robots_txt"])
+                rule = data["assessment"]["crawl_access"]["Googlebot"]["matched_rule"]
+                self.assertEqual(rule["line"], 3)
+                self.assertEqual(data["checks"]["sitemap_discovery"]["declaration_count"], 1)
+                self.assertIn(MAP, seen)
+
     def test_real_html_and_html_media_remain_unavailable(self):
         for robots, media in (("<HTML><body>gone</body></HTML>\n" + RULES, "text/plain"),
                               ("\ufeff<HTML>gone</HTML>\n" + RULES, "text/plain"),

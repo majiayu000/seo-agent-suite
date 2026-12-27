@@ -10,6 +10,7 @@ import sys
 import urllib.parse
 from datetime import datetime, timezone
 from html.parser import HTMLParser
+from io import StringIO
 from pathlib import Path
 from xml.etree import ElementTree
 
@@ -335,6 +336,11 @@ def robots_text(item: dict) -> str:
     return str(item.get("body") or "").removeprefix("\ufeff")
 
 
+def robots_lines(body: str) -> StringIO:
+    """RFC 9309 lines end at CR, LF or CRLF; other separators remain field/comment text."""
+    return StringIO(body, newline=None)
+
+
 def robots_access(item: dict, url: str) -> dict:
     """Local rule evaluation, not proof of CDN access or crawler behavior/cache."""
     base = {"allowed": None, "matched_agents": [], "matched_rule": None}
@@ -345,7 +351,7 @@ def robots_access(item: dict, url: str) -> dict:
     groups = []
     agents, rules = [], []
     has_rule = False
-    for number, line in enumerate(robots_text(item).splitlines(), 1):
+    for number, line in enumerate(robots_lines(robots_text(item)), 1):
         name, separator, value = line.split("#", 1)[0].partition(":")
         if not separator:
             continue
@@ -394,7 +400,7 @@ def crawl_resource_checks(base_url: str, *, budget: public_http.HTTPAttemptBudge
             if item.get("http_status") not in {404, 410}:
                 robots_unavailable = True
             continue
-        for line in robots_text(item).splitlines(keepends=True):
+        for line in robots_lines(robots_text(item)):
             name, separator, value = line.partition(":")
             if separator and name.strip().lower() == "sitemap":
                 # A truncated final line can end inside the URL. A comment or
@@ -480,7 +486,7 @@ def sitemap_evidence(item: dict) -> dict:
 
 def robots_looks_like_html(body: str) -> bool:
     """Keep the bounded soft-404 check without mistaking robots comments for HTML."""
-    for line in body[:500].splitlines():
+    for line in robots_lines(body[:500]):
         field, marker, _ = line.partition("#")
         # Strip full-line and field comments, not hashes embedded in HTML markup.
         if marker and (not field.strip() or re.match(r"^[ \t]*[A-Za-z_-]+[ \t]*:", field)):

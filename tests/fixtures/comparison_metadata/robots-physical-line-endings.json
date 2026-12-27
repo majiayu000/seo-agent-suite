@@ -1,0 +1,59 @@
+[
+  {
+    "path": "scripts/site_meta_audit.py",
+    "before_sha256": "353f1272032a58fefa98e547775231da9a77cf3cc5f3e142a40f8d2757df719c",
+    "after_sha256": "9cbe08f64f637e90c1bee37218e6f30ec95d24c7e8da7c3bf949bc7ada746530",
+    "hunks": [
+      {
+        "before_start": 12,
+        "after_start": 12,
+        "before": [],
+        "after": [
+          "from io import StringIO\n"
+        ]
+      },
+      {
+        "before_start": 337,
+        "after_start": 338,
+        "before": [],
+        "after": [
+          "def robots_lines(body: str) -> StringIO:\n",
+          "    \"\"\"RFC 9309 lines end at CR, LF or CRLF; other separators remain field/comment text.\"\"\"\n",
+          "    return StringIO(body, newline=None)\n",
+          "\n",
+          "\n"
+        ]
+      },
+      {
+        "before_start": 347,
+        "after_start": 353,
+        "before": [
+          "    for number, line in enumerate(robots_text(item).splitlines(), 1):\n"
+        ],
+        "after": [
+          "    for number, line in enumerate(robots_lines(robots_text(item)), 1):\n"
+        ]
+      },
+      {
+        "before_start": 396,
+        "after_start": 402,
+        "before": [
+          "        for line in robots_text(item).splitlines(keepends=True):\n"
+        ],
+        "after": [
+          "        for line in robots_lines(robots_text(item)):\n"
+        ]
+      },
+      {
+        "before_start": 482,
+        "after_start": 488,
+        "before": [
+          "    for line in body[:500].splitlines():\n"
+        ],
+        "after": [
+          "    for line in robots_lines(body[:500]):\n"
+        ]
+      }
+    ]
+  }
+]
