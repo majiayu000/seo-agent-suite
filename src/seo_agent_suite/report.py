@@ -199,6 +199,13 @@ def _repo_error_action(root: str, evidence: Mapping[str, Any], error: Mapping[st
     elif "max_input_bytes" in evidence or error.get("reason_code") == "input_too_large":
         # Older size errors do not record the allowance as structured data.
         return {"summary": "Re-run the original repo baseline with the same --max-input-bytes and other options."}
+    if error.get("surface") == "site":
+        homepage = error.get("retest_homepage")
+        if not isinstance(homepage, str) or not homepage:
+            return {"summary": "Re-run the original repo baseline with its original homepage selection (--homepage or repository metadata) and limits."}
+        # The failed resource URL may be a sitemap, robots.txt, or a redirect;
+        # repo-baseline needs the homepage that selected that resource.
+        args.extend(["--homepage", homepage])
     if error.get("surface") == "shipwise":
         shipwise = evidence.get("shipwise")
         record = shipwise.get("project_yaml") if isinstance(shipwise, Mapping) else None
