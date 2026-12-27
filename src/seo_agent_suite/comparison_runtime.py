@@ -75,6 +75,8 @@ _ATTRIBUTE_EXTRACTION = {**_EXTRACTION_SOURCE, "MetaParser": "9bf504f887e7bb8eba
 _BODY_LOCATION_PARSER = {"MetaParser": "cc659fc2c36ad0d20c82afcee1fc35ed82d35584ded95f3a87a05f266fe07338"}
 # The textarea-aware collector marks affected captures for separate compatibility gating.
 _TEXTAREA_SOURCE = {**_BODYLESS_SOURCE, "audit": "750584f7512e63cd17b667b54c0ff6ec666903ec02b270956eee055d6d119e5d"}
+# XML text recovery changes parse details only; the five presence checks are unchanged.
+_XHTML_TEXT_SOURCE = {**_TEXTAREA_SOURCE, "audit": "e18a5761872d3126b77d6feb2f34dcf82019adf595293e923a78e4144e7088b4"}
 _TEXTAREA_PARSER = {"MetaParser": "8be9a1450fc9e85fa00d3250dbbc6a248bb4c4f06aa3c575ea30a0bfe8a49eda"}
 # A BOM-aware collector has the same no-option runtime settings. Comparisons
 # separately exclude pages for which the signature actually selected decoding.
@@ -159,8 +161,9 @@ def resolve_site_runtime_policy(module, *, audit_options=_MISSING):
     if audit_options is not _MISSING and (type(audit_options) is not dict or audit_options):
         return policy
     audit = getattr(module, "audit", None)
-    textarea_variant = _known(audit, "audit", _TEXTAREA_SOURCE)
-    attribute_source = (_TEXTAREA_SOURCE if textarea_variant else
+    textarea_source = _XHTML_TEXT_SOURCE if _known(audit, "audit", _XHTML_TEXT_SOURCE) else _TEXTAREA_SOURCE
+    textarea_variant = _known(audit, "audit", textarea_source)
+    attribute_source = (textarea_source if textarea_variant else
                         _BODYLESS_SOURCE if _known(audit, "audit", _BODYLESS_SOURCE) else _ATTRIBUTE_SOURCE)
     attribute_variant = _known(audit, "audit", attribute_source)
     body_variant = attribute_variant or _known(audit, "audit", _BODY_SOURCE)
