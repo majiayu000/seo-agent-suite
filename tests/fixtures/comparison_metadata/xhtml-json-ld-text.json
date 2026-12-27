@@ -1,0 +1,56 @@
+[
+  {
+    "path": "scripts/site_meta_audit.py",
+    "before_sha256": "5c9081723549cbb3f28476135c6410e438ff6f9131859fc6bd1bc92dc8acd3dd",
+    "after_sha256": "14b0022a67cf8f9edd72451dab7d312cc9d80c35014a8f31fb72ce598e1dc918",
+    "hunks": [
+      {
+        "before_start": 187,
+        "after_start": 187,
+        "before": [],
+        "after": [
+          "\n",
+          "\n",
+          "\n",
+          "def xhtml_json_ld_evidence(body: str, lexical: list[dict]) -> list[dict]:\n",
+          "    \"\"\"Read XML script text without changing the lexical presence inventory.\"\"\"\n",
+          "    if not lexical:\n",
+          "        return lexical\n",
+          "    try:\n",
+          "        root = ElementTree.fromstring(body)\n",
+          "    except ElementTree.ParseError:\n",
+          "        return lexical\n",
+          "    ns = \"{http://www.w3.org/1999/xhtml}\"\n",
+          "    if root.tag != ns + \"html\":\n",
+          "        return lexical\n",
+          "    blocks = []\n",
+          "    pending = [root]\n",
+          "    while pending:\n",
+          "        node = pending.pop()\n",
+          "        if node.tag == ns + \"template\":\n",
+          "            continue\n",
+          "        if node.tag == ns + \"script\" and node.get(\"type\", \"\").lower() == \"application/ld+json\":\n",
+          "            # A data script contains text, not XML child elements. Retain the\n",
+          "            # lexical diagnostics rather than joining unrelated child markup.\n",
+          "            if len(node):\n",
+          "                return lexical\n",
+          "            blocks.append(node.text or \"\")\n",
+          "        else:\n",
+          "            pending.extend(reversed(node))\n",
+          "    if len(blocks) != len(lexical):\n",
+          "        return lexical\n",
+          "    return [json_ld_evidence(text) for text in blocks]\n"
+        ]
+      },
+      {
+        "before_start": 839,
+        "after_start": 870,
+        "before": [],
+        "after": [
+          "    if media_type == \"application/xhtml+xml\" and not page.get(\"body_truncated\") and page.get(\"http_status\") != 206:\n",
+          "        parser.json_ld = xhtml_json_ld_evidence(page[\"body\"], parser.json_ld)\n"
+        ]
+      }
+    ]
+  }
+]

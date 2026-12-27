@@ -187,6 +187,37 @@ def json_ld_evidence(body: str) -> dict:
     return evidence
 
 
+
+def xhtml_json_ld_evidence(body: str, lexical: list[dict]) -> list[dict]:
+    """Read XML script text without changing the lexical presence inventory."""
+    if not lexical:
+        return lexical
+    try:
+        root = ElementTree.fromstring(body)
+    except ElementTree.ParseError:
+        return lexical
+    ns = "{http://www.w3.org/1999/xhtml}"
+    if root.tag != ns + "html":
+        return lexical
+    blocks = []
+    pending = [root]
+    while pending:
+        node = pending.pop()
+        if node.tag == ns + "template":
+            continue
+        if node.tag == ns + "script" and node.get("type", "").lower() == "application/ld+json":
+            # A data script contains text, not XML child elements. Retain the
+            # lexical diagnostics rather than joining unrelated child markup.
+            if len(node):
+                return lexical
+            blocks.append(node.text or "")
+        else:
+            pending.extend(reversed(node))
+    if len(blocks) != len(lexical):
+        return lexical
+    return [json_ld_evidence(text) for text in blocks]
+
+
 def fetch(url: str, timeout: int = 20, *, budget: public_http.HTTPAttemptBudget | None = None,
           body_budget: public_http.HTTPBodyBudget | None = None) -> dict:
     return fetch_public_url(url, timeout=timeout,
@@ -837,6 +868,8 @@ def audit(url: str, *, max_http_attempts: int | None = None, max_http_body_bytes
     parser = MetaParser()
     parser.feed(page["body"])
     parser.finish()
+    if media_type == "application/xhtml+xml" and not page.get("body_truncated") and page.get("http_status") != 206:
+        parser.json_ld = xhtml_json_ld_evidence(page["body"], parser.json_ld)
     if parser.textarea_markup_text:
         result["capture"]["textarea_markup_text"] = True
     open_graph, open_graph_declarations = open_graph_evidence(parser)

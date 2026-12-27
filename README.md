@@ -340,7 +340,11 @@ The page report adds `assessment` and `findings` alongside the presence checks:
   manual review and make the overall canonical assessment unknown.
 - `assessment.json_ld_parse_valid` reports JSON parsing only: `null` when absent
   or capture coverage is incomplete. A parsed value does not establish Schema.org
-  validity or rich-result eligibility. The lexical `json_ld[].types` and
+  validity or rich-result eligibility. For a complete, well-formed XHTML document
+  served as `application/xhtml+xml`, inline JSON-LD uses XML character data
+  when its script inventory matches the lexical capture. CDATA delimiters are
+  not JSON, and character references outside CDATA are decoded once. The
+  `text/html` path still treats script contents as raw text. The lexical `json_ld[].types` and
   `json_ld[].ids` lists skip `@context` term definitions and explicit `@value`
   objects: a literal datatype or a JSON literal’s contents are not page nodes.
   These lists do not resolve aliases or fetch remote contexts. Title/description character lengths and
