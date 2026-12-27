@@ -246,6 +246,31 @@ def first_link(parser: MetaParser, rel: str) -> str | None:
     return None
 
 
+def resolve_html_link(base_url: str, reference: str) -> str:
+    """Resolve a metadata reference without folding empty HTTP path segments."""
+    target = urllib.parse.urlsplit(reference)
+    if target.path and not target.path.startswith("/") and not target.scheme and not target.netloc:
+        base = urllib.parse.urlsplit(base_url)
+        directory = base.path.rpartition("/")[0] + "/"
+        merged = directory + target.path
+        if base.scheme in {"http", "https"} and base.netloc and "//" in merged:
+            # RFC 3986 §5.2.3–4: remove dot segments from the merged path,
+            # not empty segments. Never let ".." consume the authority root.
+            parts = merged[1:].split("/")
+            resolved: list[str] = []
+            for part in parts:
+                if part == "..":
+                    if resolved:
+                        resolved.pop()
+                elif part != ".":
+                    resolved.append(part)
+            if parts[-1] in {".", ".."}:
+                resolved.append("")
+            return urllib.parse.urlunsplit((base.scheme, base.netloc, "/" + "/".join(resolved),
+                                            target.query, target.fragment))
+    return urllib.parse.urljoin(base_url, reference)
+
+
 def link_evidence(parser: MetaParser, base_url: str, rel: str) -> list[dict]:
     output = []
     for item in parser.links:
@@ -256,9 +281,9 @@ def link_evidence(parser: MetaParser, base_url: str, rel: str) -> list[dict]:
                 # Keep the lexical href above; only the URL input loses HTML
                 # ASCII whitespace at its edges. A blank link supplies no target.
                 html_space = " \t\n\f\r"
-                base = urllib.parse.urljoin(base_url, (parser.base_href or "").strip(html_space))
+                base = resolve_html_link(base_url, (parser.base_href or "").strip(html_space))
                 target = href.strip(html_space)
-                evidence["resolved_url"] = redact_url(urllib.parse.urljoin(base, target)) if target else None
+                evidence["resolved_url"] = redact_url(resolve_html_link(base, target)) if target else None
             except ValueError:
                 evidence["resolved_url"] = None
                 evidence["resolution_error"] = "invalid document base or link URL"
