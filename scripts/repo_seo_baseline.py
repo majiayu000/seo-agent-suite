@@ -202,9 +202,13 @@ def should_check_site_resources(url: str) -> bool:
 
 
 def site_resource_checks(homepage: str) -> dict:
-    checks = {"homepage": http_check(homepage)}
-    if should_check_site_resources(homepage):
-        resources = crawl_resource_checks(homepage)
+    page = http_check(homepage)
+    checks = {"homepage": page}
+    # Only a successful response establishes the destination. Keep the
+    # requested homepage as the report key and replay input.
+    surface = page["url"] if page.get("status") == "ok" and page.get("redirects") else homepage
+    if should_check_site_resources(surface):
+        resources = crawl_resource_checks(surface)
         for resource, key in (("robots", "robots_txt"), ("sitemap", "sitemap_xml")):
             candidates = resources[key]
             item = next((candidate for candidate in candidates if candidate["present"]), candidates[0])
