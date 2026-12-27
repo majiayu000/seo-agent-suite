@@ -289,7 +289,7 @@ def first_link(parser: MetaParser, rel: str) -> str | None:
     return None
 
 
-def resolve_html_link(base_url: str, reference: str) -> str:
+def _join_html_path(base_url: str, reference: str) -> str:
     """Resolve a metadata reference without folding empty HTTP path segments."""
     target = urllib.parse.urlsplit(reference)
     if target.path and not target.path.startswith("/") and not target.scheme and not target.netloc:
@@ -312,6 +312,19 @@ def resolve_html_link(base_url: str, reference: str) -> str:
             return urllib.parse.urlunsplit((base.scheme, base.netloc, "/" + "/".join(resolved),
                                             target.query, target.fragment))
     return urllib.parse.urljoin(base_url, reference)
+
+
+def resolve_html_link(base_url: str, reference: str) -> str:
+    """Keep a defined-but-empty query when resolving an HTML link (RFC 3986 §5.2.2)."""
+    resolved = _join_html_path(base_url, reference)
+    ref_path_query, fragment_mark, fragment = reference.partition("#")
+    # Only a fragment-only or empty reference inherits the base query.
+    source = ref_path_query or base_url.partition("#")[0]
+    _, query_mark, query = source.partition("?")
+    if query_mark and not query:
+        # urljoin/urlunsplit can drop the delimiter or retain an old query.
+        return resolved.partition("#")[0].partition("?")[0] + "?" + fragment_mark + fragment
+    return resolved
 
 
 def link_evidence(parser: MetaParser, base_url: str, rel: str) -> list[dict]:
@@ -634,7 +647,7 @@ def canonical_key(url: str) -> tuple:
     parsed = urllib.parse.urlsplit(url)
     return (parsed.scheme.lower(), (parsed.hostname or "").lower(),
             parsed.port or (443 if parsed.scheme.lower() == "https" else 80),
-            robots_path(parsed.path or "/"), robots_path(parsed.query))
+            robots_path(parsed.path or "/"), "?" in url.partition("#")[0], robots_path(parsed.query))
 
 
 def http_link_has_canonical(header: str) -> bool:
@@ -701,7 +714,7 @@ def canonical_assessment(result: dict) -> dict:
             valid = False
         invalid |= not valid
         if valid:
-            targets.append(urllib.parse.urldefrag(target)[0])
+            targets.append(target.partition("#")[0])
     targets = list({canonical_key(target): target for target in targets}.values())
     complete = not result["capture"]["body_truncated"] and result["page"].get("http_status") != 206
     # HTTP canonical targets remain raw evidence for manual review.
