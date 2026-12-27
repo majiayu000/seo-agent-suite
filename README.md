@@ -367,6 +367,10 @@ candidates are local evidence. For `.github/ISSUE_TEMPLATE/`, the audit lists
 nonempty `.md` templates and `.yml` forms, excluding the chooser’s `config.yml`.
 [GitHub requires the `.yml` extension for issue forms](https://docs.github.com/en/communities/using-templates-to-encourage-useful-issues-and-pull-requests/about-issue-and-pull-request-templates).
 A matching filename does not establish that the template works.
+README discovery skips common image suffixes (including case variants of PNG,
+SVG and WebP) before reading files. A banner or screenshot alone does not
+satisfy the Shipwise README check. Extensionless and localized README
+documents remain candidates; the filename check does not verify their quality.
 Root license candidates are regular files named LICENSE or COPYING, optionally
 ending in .md or .txt, matched case-insensitively. The report retains the
 filename as found; file presence does not identify or verify license terms.
