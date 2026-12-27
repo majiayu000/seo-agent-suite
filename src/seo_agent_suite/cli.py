@@ -71,8 +71,9 @@ def cmd_doctor(_: argparse.Namespace) -> int:
         "mcp_extra": False,
     }
     try:
-        import mcp  # noqa: F401
+        from seo_agent_suite.mcp_server import _require_mcp
 
+        _require_mcp()  # Check the server class without constructing or running it.
         checks["mcp_extra"] = True
     except ImportError:
         pass
