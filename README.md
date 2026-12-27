@@ -370,6 +370,11 @@ A matching filename does not establish that the template works.
 Root license candidates are regular files named LICENSE or COPYING, optionally
 ending in .md or .txt, matched case-insensitively. The report retains the
 filename as found; file presence does not identify or verify license terms.
+Repository npm discovery excludes `node_modules` and the standard `site-packages`
+installation trees of Python environments marked by `pyvenv.cfg` inside the
+selected root. Packages bundled by Python tools do not supply project manifests,
+homepage probes or registry versions. Other project files beside an environment
+are still eligible, and an explicitly selected package root is audited directly.
 Automatic registry queries skip private npm packages and Cargo packages that
 cannot publish to crates.io, and do not query public npm for manifests targeting
 another registry. Explicit `--npm`/`--crate` queries remain available.

@@ -6,13 +6,16 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import os
 import re
 import shutil
 import subprocess
 import sys
 import urllib.parse
-from pathlib import Path
+from collections.abc import Iterator
 from datetime import datetime, timezone
+from itertools import chain
+from pathlib import Path
 
 _SCRIPTS_DIR = Path(__file__).resolve().parent
 if str(_SCRIPTS_DIR) not in sys.path:
@@ -257,14 +260,34 @@ def validate_toml_evidence(manifest: dict, table: str, errors: list[dict]) -> No
             manifest.update({"status": "error", "reason": reason})
 
 
+def npm_manifest_paths(root: Path) -> Iterator[Path]:
+    """Enumerate project candidates without descending into installed dependencies."""
+    if root.name == "node_modules":
+        return
+    for directory, children, files in os.walk(root):
+        parent = Path(directory)
+        children[:] = [name for name in children if name != "node_modules"]
+        # A venv can be named anything or even share the project root. Only
+        # prune its dependency installation tree, not other project sources.
+        environment = None
+        if parent.name.lower() == "lib":
+            environment = parent.parent  # Windows: Lib/site-packages
+        elif (parent.parent.name.lower() in {"lib", "lib64"}
+              and re.fullmatch(r"(?:python|pypy)[0-9]+\.[0-9]+t?", parent.name)):
+            environment = parent.parent.parent  # POSIX: lib/pythonX.Y/site-packages
+        if (environment is not None and environment.is_relative_to(root)
+                and (environment / "pyvenv.cfg").is_file()):
+            children[:] = [name for name in children if os.path.normcase(name) != "site-packages"]
+        for name in chain(children, files):
+            if os.path.normcase(name) == "package.json":
+                yield parent / name
+
+
 def collect_manifests(root: Path, max_input_bytes: int | None = None) -> dict:
     manifests: dict[str, object] = {"npm": [], "cargo": None, "python": None, "errors": []}
 
-    for path in sorted(root.glob("**/package.json")):
+    for path in sorted(npm_manifest_paths(root)):
         relative = path.relative_to(root)
-        # Ancestors outside the selected package are not part of the audit.
-        if root.name == "node_modules" or "node_modules" in relative.parts:
-            continue
         data, json_error = read_json(path, max_input_bytes)
         if json_error:
             manifests["errors"].append({**json_error, "path": str(relative)})
