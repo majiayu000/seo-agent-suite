@@ -151,6 +151,10 @@ def build_site_comparison_metadata(result, requested_url, runtime_policy):
     """
     result = _mapping(result)
     limits, headers, verified = _policy(runtime_policy)
+    # The default-only comparison scope cannot describe an opt-in collection.
+    # Check the containing evidence too: a saved default ledger can be stale.
+    if "execution" in result:
+        verified = False
     # Earlier decoders can disagree on all five signals for these same bytes.
     if {"html_bom_encoding", "html_meta_encoding_override"}.intersection(_mapping(result.get("page"))):
         verified = False
