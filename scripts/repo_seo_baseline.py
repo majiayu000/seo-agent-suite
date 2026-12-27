@@ -548,7 +548,9 @@ def parse_scalar(value: str, *, sequence_item: bool = False) -> object:
 
 def parse_shipwise_discoverability(path: Path, max_input_bytes: int | None = None) -> dict:
     try:
-        lines = read_input_text(path, max_input_bytes).splitlines()
+        # read_input_text normalizes CR/LF pairs and CR to LF. YAML 1.2
+        # keeps NEL, line separator and paragraph separator inside the line.
+        lines = read_input_text(path, max_input_bytes).split("\n")
     except OSError as exc:
         raise ValueError(f"cannot read project yaml: {exc}") from exc
 

@@ -15,7 +15,7 @@ class ShipwiseRootKeyTests(unittest.TestCase):
             (root / "README.md").write_text("# Fixture\n", encoding="utf-8")
             (root / "LICENSE").touch()
             record = root / "project.yaml"
-            record.write_text(text, encoding="utf-8")
+            record.write_bytes(text.encode("utf-8"))
             return subprocess.run(
                 [sys.executable, "-m", "seo_agent_suite", "repo-baseline", "--root", tmp,
                  "--project-yaml", str(record), "--json", *options],
@@ -38,6 +38,30 @@ class ShipwiseRootKeyTests(unittest.TestCase):
                     self.assertEqual(result.stdout, "")
                     self.assertIn(f"duplicate top-level discoverability key at line {line}", result.stderr)
                     self.assertNotIn("INVALID TOPIC", result.stderr)
+
+    def test_unicode_separators_in_comments_cannot_create_declarations(self):
+        for char in ("\u0085", "\u2028", "\u2029"):
+            text = ("discoverability:\n  description: Docs\n"
+                    f"  # pending{char}  social_image_set: true\n")
+            for options in ((), ("--max-input-bytes", str(len(text.encode())))):
+                with self.subTest(char=repr(char), options=options):
+                    result = self.run_record(text, *options)
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    shipwise = json.loads(result.stdout)["shipwise"]
+                    self.assertEqual(shipwise["discoverability"], {"description": "Docs"})
+                    self.assertEqual(shipwise["checks"]["social_image_set"]["status"], "error")
+
+    def test_unicode_separators_remain_in_values_across_physical_eol_styles(self):
+        for eol in ("\n", "\r", "\r\n"):
+            value = "一\u0085二\u2028三\u2029四"
+            text = eol.join(("discoverability:", f'  description: "{value}"',
+                             "  keywords:", f"    - {value}", ""))
+            for options in ((), ("--max-input-bytes", str(len(text.encode())))):
+                with self.subTest(eol=repr(eol), options=options):
+                    result = self.run_record(text, *options)
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    self.assertEqual(json.loads(result.stdout)["shipwise"]["discoverability"],
+                                     {"description": value, "keywords": [value]})
 
     def test_other_scopes_do_not_replace_or_duplicate_the_selected_record(self):
         text = ("other:\n  discoverability: nested\n"
