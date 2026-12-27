@@ -9,7 +9,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
-from contextlib import contextmanager, redirect_stdout, redirect_stderr
+from contextlib import chdir, contextmanager, redirect_stdout, redirect_stderr
 from pathlib import Path
 from unittest.mock import Mock, patch
 
@@ -154,13 +154,39 @@ class CollectorLimitTests(unittest.TestCase):
                 if limit is not None:
                     args += ['--max-input-bytes', str(limit)]
                 invoke(args)
-                self.assertEqual(seen[-1], ['repo_seo_baseline.py', '--root', '.', '--json'] +
+                self.assertEqual(seen[-1], ['repo_seo_baseline.py', '--root=.', '--json'] +
                                  ([] if limit is None else ['--max-input-bytes', str(limit)]))
             with patch.object(mcp_server, '_require_mcp', return_value=FakeMCP):
                 server = mcp_server.build_server()
             report = json.loads(server.tools['repo_baseline'](root='.'))
             self.assertEqual(report['exit_code'], 0)
             self.assertNotIn('--max-input-bytes', seen[-1])
+
+    def test_repo_preserves_dash_prefixed_paths(self):
+        module = cli.load_script('repo_seo_baseline.py')
+        with tempfile.TemporaryDirectory() as tmp, chdir(tmp), patch.object(
+            module, 'run_cmd', return_value={'status': 'skipped'}
+        ), patch.object(socket, 'socket', side_effect=AssertionError('network forbidden')):
+            root = Path('-website')
+            root.mkdir()
+            (root / 'README.md').write_text('# Example\n', encoding='utf-8')
+            config = Path('--project.yaml')
+            config.write_text('discoverability:\n  name: Example\n', encoding='utf-8')
+            for command in ('repo-baseline', 'repo'):
+                for yaml in (False, True):
+                    with self.subTest(command=command, yaml=yaml):
+                        args = ['--root=-website', '--json']
+                        if yaml:
+                            args.append('--project-yaml=--project.yaml')
+                        with patch.object(sys, 'argv', ['repo_seo_baseline.py', *args]), redirect_stdout(io.StringIO()) as out:
+                            expected_code = module.main()
+                            expected = json.loads(out.getvalue())
+                        code, actual = invoke([command, *args])
+                        self.assertEqual(code, expected_code)
+                        self.assertEqual(without_time(actual), without_time(expected))
+                        self.assertEqual(actual['root'], str(root.resolve()))
+                        if yaml:
+                            self.assertEqual(actual['shipwise']['project_yaml'], str(config.resolve()))
 
     def test_repo_direct_parity_siblings_and_aliases(self):
         module = cli.load_script('repo_seo_baseline.py')
@@ -227,14 +253,14 @@ class InstalledWheelLimitTests(unittest.TestCase):
                 result = subprocess.run([str(console), command, URL, flag, '0', '--json'], cwd=tmp, capture_output=True, text=True)
                 self.assertEqual(result.returncode, 1, result.stderr)
                 self.assertEqual(json.loads(result.stdout)['comparison']['scope']['configuration_status'], 'unknown')
-            target = tmp / 'target'
+            target = tmp / '-target'
             target.mkdir()
             (target / 'README.md').write_text('# demo\n')
             # Real console entrypoint, with optional command-line providers disabled.
             import os
             env = {**os.environ, 'PATH': '', 'PYTHONPATH': ''}
             for command in ('repo-baseline', 'repo'):
-                result = subprocess.run([str(console), command, '--root', str(target),
+                result = subprocess.run([str(console), command, '--root=-target',
                                          '--max-input-bytes', '0', '--json'],
                                         cwd=tmp, env=env, capture_output=True, text=True)
                 self.assertEqual(result.returncode, 1, result.stderr)
