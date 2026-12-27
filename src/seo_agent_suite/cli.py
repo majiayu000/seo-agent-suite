@@ -13,7 +13,7 @@ from typing import Sequence
 from seo_agent_suite import SCHEMA_VERSION, __version__
 from seo_agent_suite.comparison_metadata import build_site_comparison_metadata
 from seo_agent_suite.comparison_runtime import resolve_site_runtime_policy
-from seo_agent_suite.paths import ensure_scripts_on_path, load_script, suite_root
+from seo_agent_suite.paths import load_script, scripts_dir, suite_root
 from seo_agent_suite.report import (
     attach_envelope,
     findings_from_repo_baseline,
@@ -48,16 +48,20 @@ def cmd_doctor(_: argparse.Namespace) -> int:
     import shutil
 
     root = suite_root()
-    scripts = ensure_scripts_on_path()
+    try:
+        scripts = scripts_dir()
+    except FileNotFoundError:
+        # A missing collector directory is a diagnostic result in its own right.
+        scripts = None
     checks = {
         "suite_root": str(root),
-        "scripts_dir": str(scripts),
+        "scripts_dir": str(scripts) if scripts is not None else None,
         "python": sys.executable,
         "version": __version__,
         "schema_version": SCHEMA_VERSION,
-        "has_repo_script": (scripts / "repo_seo_baseline.py").is_file(),
-        "has_site_script": (scripts / "site_meta_audit.py").is_file(),
-        "has_public_http": (scripts / "public_http.py").is_file(),
+        "has_repo_script": scripts is not None and (scripts / "repo_seo_baseline.py").is_file(),
+        "has_site_script": scripts is not None and (scripts / "site_meta_audit.py").is_file(),
+        "has_public_http": scripts is not None and (scripts / "public_http.py").is_file(),
         "tools": {
             "gh": bool(shutil.which("gh")),
             "npm": bool(shutil.which("npm")),
