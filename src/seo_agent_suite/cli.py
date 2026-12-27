@@ -90,7 +90,8 @@ def cmd_doctor(_: argparse.Namespace) -> int:
 
 def cmd_repo_baseline(args: argparse.Namespace) -> int:
     module = load_script("repo_seo_baseline.py")
-    argv = ["repo_seo_baseline.py", "--root", args.root, "--json"]
+    # Bind parsed path values to their options: a relative path may start with "-".
+    argv = ["repo_seo_baseline.py", f"--root={args.root}", "--json"]
     for homepage in args.homepage or []:
         argv.extend(["--homepage", homepage])
     for npm in args.npm or []:
@@ -98,7 +99,7 @@ def cmd_repo_baseline(args: argparse.Namespace) -> int:
     for crate in args.crate or []:
         argv.extend(["--crate", crate])
     if args.project_yaml:
-        argv.extend(["--project-yaml", args.project_yaml])
+        argv.append(f"--project-yaml={args.project_yaml}")
 
     if getattr(args, "max_input_bytes", None) is not None:
         argv.extend(["--max-input-bytes", str(args.max_input_bytes)])
