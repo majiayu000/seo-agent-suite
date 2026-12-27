@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import shlex
 from typing import Any, Iterable, Mapping, MutableMapping
 
 from seo_agent_suite import SCHEMA_VERSION, __version__
@@ -179,6 +180,21 @@ def findings_from_site_audit(result: Mapping[str, Any]) -> list[dict[str, Any]]:
     return findings
 
 
+def _repo_error_action(root: str, evidence: Mapping[str, Any], error: Mapping[str, Any]) -> dict[str, str]:
+    args = ["seo-agent", "repo-baseline", "--root", root]
+    if error.get("surface") == "shipwise":
+        shipwise = evidence.get("shipwise")
+        record = shipwise.get("project_yaml") if isinstance(shipwise, Mapping) else None
+        if not isinstance(record, str) or not record or error.get("reason_code") == "input_too_large":
+            # No executable replay without the record and any applicable byte limit.
+            return {"summary": "Re-run the original repo baseline with the same --project-yaml and any --max-input-bytes limit."}
+        args.extend(["--project-yaml", record])
+    return {
+        "summary": "Resolve the listed surface error, then re-run the repo baseline.",
+        "retest": shlex.join([*args, "--json"]),
+    }
+
+
 def findings_from_repo_baseline(evidence: Mapping[str, Any]) -> list[dict[str, Any]]:
     findings: list[dict[str, Any]] = []
     root = str(evidence.get("root") or "")
@@ -198,10 +214,7 @@ def findings_from_repo_baseline(evidence: Mapping[str, Any]) -> list[dict[str, A
                 status="fail",
                 detail=str(err.get("reason") or "check failed"),
                 evidence=[{"kind": "error", "value": dict(err)}],
-                action={
-                    "summary": "Resolve the listed surface error, then re-run the repo baseline.",
-                    "retest": f"seo-agent repo-baseline --root {root} --json",
-                },
+                action=_repo_error_action(root, evidence, err),
             )
         )
 
