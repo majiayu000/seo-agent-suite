@@ -316,6 +316,9 @@ The page report adds `assessment` and `findings` alongside the presence checks:
   neither crawl permission nor a successful fetch proves indexing.
 - `assessment.canonical` distinguishes missing, invalid, conflicting, self,
   other, and unknown HTML declarations using the final URL and document base.
+  URL resolution trims surrounding HTML ASCII whitespace from the document
+  base and link href. The original href and its lexical presence are retained;
+  a blank href supplies no target.
   Host case, default ports and unreserved percent escapes are normalized for
   comparison. [Google ignores canonical annotations](https://developers.google.com/search/docs/crawling-indexing/consolidate-duplicate-urls)
   with an explicit `hreflang`, `lang`, `media`, or `type` attribute. The assessment

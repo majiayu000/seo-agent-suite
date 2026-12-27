@@ -32,6 +32,37 @@ class GoogleCanonicalQualifierTests(unittest.TestCase):
             self.assertEqual(main(["site-meta", URL, "--json"]), 0)
         return json.loads(out.getvalue())
 
+    def test_padding_is_not_part_of_the_resolved_html_target(self):
+        for raw in (" /article ", "\t/article\r\n", " https://example.invalid/article\f"):
+            with self.subTest(raw=raw):
+                report = self.report(f'<link rel="canonical" href="{raw}">')
+                self.assertEqual(report["canonical"], raw)
+                self.assertEqual(report["canonicals"][0]["href"], raw)
+                self.assertEqual(report["canonicals"][0]["resolved_url"], URL)
+                self.assertEqual(report["assessment"]["canonical"]["status"], "self")
+
+    def test_blank_target_stays_unresolved_instead_of_using_page_or_base(self):
+        for raw in ("", " ", "\t\r\n\f"):
+            with self.subTest(raw=raw):
+                report = self.report(f'<base href="/docs/"><link rel="canonical" href="{raw}">')
+                self.assertIs(report["checks"]["has_canonical"], bool(raw))
+                self.assertEqual(report["canonicals"][0]["href"], raw)
+                self.assertIsNone(report["canonicals"][0]["resolved_url"])
+                self.assertEqual(report["assessment"]["canonical"]["status"], "invalid")
+                self.assertEqual(report["assessment"]["canonical"]["targets"], [])
+
+    def test_base_and_hreflang_use_the_same_resolution_without_stripping_path_data(self):
+        report = self.report('<base href=" /docs/ "><link rel="canonical" href="?v=1 ">'
+                             '<link rel="alternate" hreflang="fr" href=" fr/ ">'
+                             '<link rel="alternate" hreflang="de" href="de%20">')
+        self.assertEqual(report["assessment"]["canonical"]["targets"], ["https://example.invalid/docs/?v=1"])
+        self.assertEqual([item["resolved_url"] for item in report["hreflang"]],
+                         ["https://example.invalid/docs/fr/", "https://example.invalid/docs/de%20"])
+        for raw in ("/two words", "/article\u00a0"):
+            with self.subTest(raw=raw):
+                report = self.report(f'<link rel="canonical" href="{raw}">')
+                self.assertEqual(report["assessment"]["canonical"]["status"], "invalid")
+
     def test_alternate_attributes_keep_raw_presence_but_supply_no_google_target(self):
         for attr in ('hreflang="fr"', 'LANG="en"', 'media="print"', 'type="text/html"', 'media=""'):
             with self.subTest(attr=attr):
