@@ -9,6 +9,7 @@ import re
 import sys
 import urllib.parse
 from datetime import datetime, timezone
+from html import unescape
 from html.parser import HTMLParser
 from io import StringIO
 from pathlib import Path
@@ -32,6 +33,11 @@ class MetaParser(HTMLParser):
         super().__init__()
         self.title = ""
         self._in_title = False
+        self.textarea_markup_text = False
+        if "textarea" not in getattr(self, "RCDATA_CONTENT_ELEMENTS", ()):
+            # Older HTMLParser versions only protect script/style bodies.
+            # Use their tokenizer's text mode (including its empty-tag handling).
+            self.CDATA_CONTENT_ELEMENTS = (*self.CDATA_CONTENT_ELEMENTS, "textarea")
         self.h1: list[str] = []
         self._in_h1 = False
         self._current_h1: list[str] = []
@@ -108,6 +114,12 @@ class MetaParser(HTMLParser):
     def handle_data(self, data: str) -> None:
         if self._template_depth:
             return
+        if self.cdata_elem == "textarea":
+            # RCDATA decodes references exactly once. Legacy text mode does not.
+            if "textarea" not in getattr(self, "RCDATA_CONTENT_ELEMENTS", ()):
+                data = unescape(data)
+            if re.search(r"<[!/?A-Za-z]", data):
+                self.textarea_markup_text = True
         if self._in_json_ld:
             self._json_ld_parts.append(data)
         elif self._raw_text_tag is not None:
@@ -825,6 +837,8 @@ def audit(url: str, *, max_http_attempts: int | None = None, max_http_body_bytes
     parser = MetaParser()
     parser.feed(page["body"])
     parser.finish()
+    if parser.textarea_markup_text:
+        result["capture"]["textarea_markup_text"] = True
     open_graph, open_graph_declarations = open_graph_evidence(parser)
     base = page.get("url") or url
     resources = crawl_resource_checks(base, **options)

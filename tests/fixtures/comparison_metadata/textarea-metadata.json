@@ -1,0 +1,51 @@
+[
+  {
+    "path": "scripts/site_meta_audit.py",
+    "before_sha256": "a6ac9edc108d822a8756dba54578faaaaa8d1842f6f70c31918f39a0362d6011",
+    "after_sha256": "5c9081723549cbb3f28476135c6410e438ff6f9131859fc6bd1bc92dc8acd3dd",
+    "hunks": [
+      {
+        "before_start": 11,
+        "after_start": 11,
+        "before": [],
+        "after": [
+          "from html import unescape\n"
+        ]
+      },
+      {
+        "before_start": 34,
+        "after_start": 35,
+        "before": [],
+        "after": [
+          "        self.textarea_markup_text = False\n",
+          "        if \"textarea\" not in getattr(self, \"RCDATA_CONTENT_ELEMENTS\", ()):\n",
+          "            # Older HTMLParser versions only protect script/style bodies.\n",
+          "            # Use their tokenizer's text mode (including its empty-tag handling).\n",
+          "            self.CDATA_CONTENT_ELEMENTS = (*self.CDATA_CONTENT_ELEMENTS, \"textarea\")\n"
+        ]
+      },
+      {
+        "before_start": 110,
+        "after_start": 116,
+        "before": [],
+        "after": [
+          "        if self.cdata_elem == \"textarea\":\n",
+          "            # RCDATA decodes references exactly once. Legacy text mode does not.\n",
+          "            if \"textarea\" not in getattr(self, \"RCDATA_CONTENT_ELEMENTS\", ()):\n",
+          "                data = unescape(data)\n",
+          "            if re.search(r\"<[!/?A-Za-z]\", data):\n",
+          "                self.textarea_markup_text = True\n"
+        ]
+      },
+      {
+        "before_start": 827,
+        "after_start": 839,
+        "before": [],
+        "after": [
+          "    if parser.textarea_markup_text:\n",
+          "        result[\"capture\"][\"textarea_markup_text\"] = True\n"
+        ]
+      }
+    ]
+  }
+]

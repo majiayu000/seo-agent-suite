@@ -73,6 +73,9 @@ _ATTRIBUTE_EXTRACTION = {**_EXTRACTION_SOURCE, "MetaParser": "9bf504f887e7bb8eba
 # Both v2 parsers extract the same five lexical presence signals. The second
 # only distinguishes an omitted body after a closed head for location evidence.
 _BODY_LOCATION_PARSER = {"MetaParser": "cc659fc2c36ad0d20c82afcee1fc35ed82d35584ded95f3a87a05f266fe07338"}
+# The textarea-aware collector marks affected captures for separate compatibility gating.
+_TEXTAREA_SOURCE = {**_BODYLESS_SOURCE, "audit": "750584f7512e63cd17b667b54c0ff6ec666903ec02b270956eee055d6d119e5d"}
+_TEXTAREA_PARSER = {"MetaParser": "8be9a1450fc9e85fa00d3250dbbc6a248bb4c4f06aa3c575ea30a0bfe8a49eda"}
 # A BOM-aware collector has the same no-option runtime settings. Comparisons
 # separately exclude pages for which the signature actually selected decoding.
 _HTML_BOM_SOURCE = {"fetch_public_url": "c278fe8a094f3bb29f9f4ff9b3762aec703161d7299b9bf0fbe99b55b55b92a3"}
@@ -156,7 +159,9 @@ def resolve_site_runtime_policy(module, *, audit_options=_MISSING):
     if audit_options is not _MISSING and (type(audit_options) is not dict or audit_options):
         return policy
     audit = getattr(module, "audit", None)
-    attribute_source = _BODYLESS_SOURCE if _known(audit, "audit", _BODYLESS_SOURCE) else _ATTRIBUTE_SOURCE
+    textarea_variant = _known(audit, "audit", _TEXTAREA_SOURCE)
+    attribute_source = (_TEXTAREA_SOURCE if textarea_variant else
+                        _BODYLESS_SOURCE if _known(audit, "audit", _BODYLESS_SOURCE) else _ATTRIBUTE_SOURCE)
     attribute_variant = _known(audit, "audit", attribute_source)
     body_variant = attribute_variant or _known(audit, "audit", _BODY_SOURCE)
     attempt_variant = body_variant or _known(audit, "audit", _ATTEMPT_SOURCE)
@@ -173,6 +178,10 @@ def resolve_site_runtime_policy(module, *, audit_options=_MISSING):
     extraction = _ATTRIBUTE_EXTRACTION if attribute_variant else _EXTRACTION_SOURCE
     for name in extraction:
         bound = audit.__globals__.get(name)
+        if textarea_variant and name == "MetaParser":
+            if not _known(bound, name, _TEXTAREA_PARSER):
+                return policy
+            continue
         if attribute_variant and name == "MetaParser" and _known(bound, name, _BODY_LOCATION_PARSER):
             continue
         if not _known(bound, name, extraction):
