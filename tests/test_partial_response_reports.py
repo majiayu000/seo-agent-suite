@@ -1,4 +1,4 @@
-"""Offline HTTP 206 evidence contracts through the collector, CLI, and MCP.
+"""Offline partial and bodyless HTTP response evidence contracts through the collector, CLI, and MCP.
 
 Only connection establishment and DNS are replaced. Real HTTPResponse objects
 read framed in-memory bytes through the direct and proxy transport functions.
@@ -18,6 +18,7 @@ from unittest.mock import Mock, patch
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 from seo_agent_suite import cli, mcp_server  # noqa: E402
+from seo_agent_suite.compare import compare_reports  # noqa: E402
 from seo_agent_suite.comparison_metadata import validate_site_comparison_metadata  # noqa: E402
 
 URL = "https://example.invalid/"
@@ -49,8 +50,9 @@ class MemorySocket:
 
 def framed_response(body, *, status, media, headers=(), declared_length=None):
     length = len(body) if declared_length is None else declared_length
-    lines = [f"HTTP/1.1 {status} Test", f"Content-Type: {media}",
-             f"Content-Length: {length}", *headers]
+    lines = [f"HTTP/1.1 {status} Test", f"Content-Type: {media}", *headers]
+    if status != 204:  # RFC 9110 forbids even Content-Length: 0 for 204.
+        lines.append(f"Content-Length: {length}")
     if status == 206 and body:
         lines.append(f"Content-Range: bytes 0-{len(body) - 1}/{len(body) + 100}")
     wire = ("\r\n".join(lines) + "\r\n\r\n").encode() + body
@@ -159,6 +161,44 @@ class PartialResponseReportTests(unittest.TestCase):
                              [f["code"] for f in raw["findings"]])
             self.assertEqual(validate_site_comparison_metadata(result), [])
         return raw, (package, mcp)
+
+    def test_bodyless_success_is_not_an_html_audit_or_lifecycle_transition(self):
+        # Use the actual CLI and recognized collector; only DNS/connections are fixtures.
+        def collect_one(status, body, *, proxied=False, headers=()):
+            with self.transport(body, proxied=proxied, status=status, headers=headers) as paths:
+                with redirect_stdout(io.StringIO()) as output:
+                    self.assertEqual(cli.main(["site-meta", URL, "--json"]), 0)
+            return json.loads(output.getvalue()), paths
+
+        def compare(first, second):
+            return compare_reports(json.dumps(first).encode(), json.dumps(second).encode())
+
+        empty, _ = collect_one(200, b"")
+        full, _ = collect_one(200, ALL_HTML)
+        self.assertEqual(compare(empty, full)["counts"]["resolved"], 5)
+        for status in (204, 205):
+            for proxied, headers in ((False, ()), (True, ("X-Robots-Tag: noindex",))):
+                with self.subTest(status=status, proxied=proxied):
+                    report, paths = collect_one(status, b"", proxied=proxied, headers=headers)
+                    self.assertEqual(paths, ["/"])
+                    self.assertEqual(report["page"]["http_status"], status)
+                    self.assertEqual(report["capture"]["scope"], "raw_response")
+                    self.assertIs(report["assessment"]["html_metadata_applicable"], False)
+                    self.assertIs(report["assessment"]["indexing"]["noindex"], True if headers else None)
+                    self.assertFalse(any(f["id"].startswith("site.meta.") for f in report["findings"]))
+                    self.assertEqual(validate_site_comparison_metadata(report), [])
+                    self.assertTrue(all(row["outcome"] == "unknown" for row in report["comparison"]["evaluations"]))
+                    result = compare(report, full)
+                    self.assertEqual((result["status"], result["counts"], result["changes"]),
+                                     ("incomparable", None, []))
+
+            # Older producers could mark all five checks failed on a 204/205.
+            # A stored legacy ledger must not bypass the status check.
+            historical = json.loads(json.dumps(empty))
+            historical["page"]["http_status"] = status
+            result = compare(historical, full)
+            self.assertEqual((result["status"], result["counts"], result["changes"]),
+                             ("incomparable", None, []))
 
     def assert_metadata(self, results, expected):
         for result in results:

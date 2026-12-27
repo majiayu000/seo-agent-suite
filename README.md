@@ -139,6 +139,9 @@ HTTP 206 partial responses likewise cannot establish missing metadata, even
 when the entire fragment fits the sample cap. Primary findings retain observed
 lexical presence but report unobserved tags as unknown without add-tag actions;
 the truncation flags continue to describe actual sampling only.
+HTTP 204/205 supplies no representation, even with an HTML Content-Type.
+The audit retains header evidence, skips page metadata and crawl-resource
+probes, and excludes such responses from before/after lifecycle counts.
 
 The requested and successful effective URLs are exact strings: spelling,
 query order, fragment, casing and slashes are preserved. Scope includes actual

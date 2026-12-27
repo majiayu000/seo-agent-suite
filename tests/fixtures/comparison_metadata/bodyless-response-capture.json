@@ -1,0 +1,33 @@
+[
+  {
+    "path": "scripts/site_meta_audit.py",
+    "before_sha256": "09d08f3fb79865325dc37be9f268148f36bceb41cd909c3859a3b1a1bb8fdf98",
+    "after_sha256": "a6ac9edc108d822a8756dba54578faaaaa8d1842f6f70c31918f39a0362d6011",
+    "hunks": [
+      {
+        "before_start": 808,
+        "after_start": 808,
+        "before": [
+          "    if encoded or media_type not in {\"text/html\", \"application/xhtml+xml\"}:\n"
+        ],
+        "after": [
+          "    # A Content-Type header can describe a representation without supplying it.\n",
+          "    # HTTP 204 and 205 carry no content (RFC 9110 §§15.3.5–6).\n",
+          "    if page.get(\"http_status\") in {204, 205}:\n",
+          "        reason = \"no_response_content\"\n",
+          "    elif encoded or media_type not in {\"text/html\", \"application/xhtml+xml\"}:\n"
+        ]
+      },
+      {
+        "before_start": 810,
+        "after_start": 814,
+        "before": [],
+        "after": [
+          "    else:\n",
+          "        reason = None\n",
+          "    if reason is not None:\n"
+        ]
+      }
+    ]
+  }
+]

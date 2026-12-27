@@ -52,6 +52,9 @@ Collection completion is independent of legacy SEO status:
 - complete: successful integer 2xx, supported unencoded HTML, raw_html scope,
   rendered exactly false, agreeing false boolean truncation flags in page and
   capture, five actual boolean checks, exact identity, verified configuration
+- HTTP 204/205: no representation was supplied, even with an HTML media type;
+  all five rows remain unknown. Older reports claiming a complete capture on
+  these statuses cannot be used to infer new or resolved findings.
 - incomplete: failed fetch or observed truncation (unverified configuration
   takes precedence and yields unknown)
 - unknown: malformed/missing capture or checks, unknown media, unsupported
