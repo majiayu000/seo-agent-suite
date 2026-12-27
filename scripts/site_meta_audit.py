@@ -324,6 +324,11 @@ def robots_match(pattern: str, target: str) -> bool:
     return target.find(parts[-1], offset) >= 0
 
 
+def robots_text(item: dict) -> str:
+    """Ignore the UTF-8 signature only at the beginning of a robots.txt response."""
+    return str(item.get("body") or "").removeprefix("\ufeff")
+
+
 def robots_access(item: dict, url: str) -> dict:
     """Local rule evaluation, not proof of CDN access or crawler behavior/cache."""
     base = {"allowed": None, "matched_agents": [], "matched_rule": None}
@@ -334,7 +339,7 @@ def robots_access(item: dict, url: str) -> dict:
     groups = []
     agents, rules = [], []
     has_rule = False
-    for number, line in enumerate(str(item.get("body") or "").lstrip("\ufeff").splitlines(), 1):
+    for number, line in enumerate(robots_text(item).splitlines(), 1):
         name, separator, value = line.split("#", 1)[0].partition(":")
         if not separator:
             continue
@@ -383,7 +388,7 @@ def crawl_resource_checks(base_url: str, *, budget: public_http.HTTPAttemptBudge
             if item.get("http_status") not in {404, 410}:
                 robots_unavailable = True
             continue
-        for line in str(item.get("body") or "").splitlines(keepends=True):
+        for line in robots_text(item).splitlines(keepends=True):
             name, separator, value = line.partition(":")
             if separator and name.strip().lower() == "sitemap":
                 # A truncated final line can end inside the URL. A comment or
@@ -484,11 +489,10 @@ def resource_present(item: dict, filename: str, evidence: dict | None = None) ->
         return False, item.get("reason", "not HTTP 200")
     if encoded_resource(item):
         return False, "encoded response is not decompressed by this audit"
-    body = str(item.get("body") or "").strip()
     content_type = str(item.get("content_type") or "").lower()
     # Sitemap XML can contain comments or XHTML-prefixed child elements.
     # Let its parsed root identify the document, rather than arbitrary text.
-    if "text/html" in content_type or (filename != "sitemap.xml" and robots_looks_like_html(body)):
+    if "text/html" in content_type or (filename != "sitemap.xml" and robots_looks_like_html(robots_text(item).strip())):
         return False, "looks like HTML, not a crawl resource"
     if filename == "sitemap.xml":
         evidence = evidence if evidence is not None else sitemap_evidence(item)

@@ -1,0 +1,59 @@
+[
+  {
+    "path": "scripts/site_meta_audit.py",
+    "before_sha256": "7a2c018e2180562b6d023b10ca0bff716840abb593ec691e2999944982245a0f",
+    "after_sha256": "1295706a83abdd7e46d74c6c84b0aea1c7122da55602e8ff09b690951f15a853",
+    "hunks": [
+      {
+        "before_start": 326,
+        "after_start": 326,
+        "before": [],
+        "after": [
+          "def robots_text(item: dict) -> str:\n",
+          "    \"\"\"Ignore the UTF-8 signature only at the beginning of a robots.txt response.\"\"\"\n",
+          "    return str(item.get(\"body\") or \"\").removeprefix(\"\\ufeff\")\n",
+          "\n",
+          "\n"
+        ]
+      },
+      {
+        "before_start": 336,
+        "after_start": 341,
+        "before": [
+          "    for number, line in enumerate(str(item.get(\"body\") or \"\").lstrip(\"\\ufeff\").splitlines(), 1):\n"
+        ],
+        "after": [
+          "    for number, line in enumerate(robots_text(item).splitlines(), 1):\n"
+        ]
+      },
+      {
+        "before_start": 385,
+        "after_start": 390,
+        "before": [
+          "        for line in str(item.get(\"body\") or \"\").splitlines(keepends=True):\n"
+        ],
+        "after": [
+          "        for line in robots_text(item).splitlines(keepends=True):\n"
+        ]
+      },
+      {
+        "before_start": 486,
+        "after_start": 491,
+        "before": [
+          "    body = str(item.get(\"body\") or \"\").strip()\n"
+        ],
+        "after": []
+      },
+      {
+        "before_start": 490,
+        "after_start": 494,
+        "before": [
+          "    if \"text/html\" in content_type or (filename != \"sitemap.xml\" and robots_looks_like_html(body)):\n"
+        ],
+        "after": [
+          "    if \"text/html\" in content_type or (filename != \"sitemap.xml\" and robots_looks_like_html(robots_text(item).strip())):\n"
+        ]
+      }
+    ]
+  }
+]
