@@ -68,6 +68,8 @@ The script records the declared `discoverability:` block and local community
 file candidates. Invalid declared types, malformed topic/keyword values, the
 20-topic maximum, URL credentials and missing README/license candidates retain
 top-level `errors` and a non-zero exit code. Topics have no minimum.
+Use single-line values in this block. The collector rejects YAML literal (`|`)
+and folded (`>`) block scalars rather than treating their headers as text.
 
 Optional description/keyword wording, an absent project homepage, custom social
 images (P2), and community-file completeness carry `severity: warning` on the
