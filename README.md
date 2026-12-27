@@ -387,6 +387,10 @@ Workspace metadata is collected with
 than modifying the audited project's lockfile. Crate identity and published
 version come from the crates.io API, with local version differences kept
 separate from fetch success. npm responses must also identify the exact package.
+Repository Git evidence is collected from the working directory selected by
+`--root`. Git and GitHub metadata probes ignore inherited checkout, object
+store and index selectors, and `gh repo view` ignores `GH_REPO` so a caller’s
+hook or CI context cannot substitute its own checkout through those selectors.
 For both registries, `repository_matches` compares the package's declared
 repository with the host-qualified URL reported by `gh repo view`, falling back
 to the origin remote when that URL is unavailable. An owner/name alone does
