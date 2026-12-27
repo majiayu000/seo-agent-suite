@@ -780,7 +780,7 @@ def evaluate_shipwise_project(root: Path, project_yaml: Path, max_input_bytes: i
     }
 
 
-def collect_errors(evidence: dict) -> list[dict]:
+def collect_errors(evidence: dict, *, retest_homepages: set[str] | None = None) -> list[dict]:
     errors: list[dict] = []
     for item in evidence.get("manifests", {}).get("errors", []):
         errors.append({"surface": "manifest", **item})
@@ -799,6 +799,7 @@ def collect_errors(evidence: dict) -> list[dict]:
                 errors.append({
                     "surface": "site",
                     "resource": resource,
+                    **({"retest_homepage": homepage} if retest_homepages and homepage in retest_homepages else {}),
                     "url": resource_check.get("url", homepage),
                     "reason": resource_check.get("reason", f"{resource} check failed"),
                 })
@@ -1016,8 +1017,13 @@ def main() -> int:
             parser.error(str(exc))
 
     site = {}
+    redacted_homepages = set()
     for homepage in homepages:
         safe_homepage = public_http.redact_url(homepage)
+        if safe_homepage != homepage:
+            # Even an exact sibling can share this report key. Never replay a
+            # redacted input as though the sanitized URL were the original.
+            redacted_homepages.add(safe_homepage)
         checks = site_resource_checks(homepage)
         # Redacted URLs can coincide; a passing duplicate must not hide a failure.
         if safe_homepage not in site or checks["homepage"]["status"] == "error":
@@ -1045,7 +1051,7 @@ def main() -> int:
     if args.max_input_bytes is not None:
         evidence["max_input_bytes"] = args.max_input_bytes
     evidence = redact_evidence(evidence)
-    errors = collect_errors(evidence)
+    errors = collect_errors(evidence, retest_homepages=site.keys() - redacted_homepages)
     evidence["status"] = "error" if errors else "ok"
     evidence["errors"] = errors
     evidence = _enrich_repo_evidence(evidence)
