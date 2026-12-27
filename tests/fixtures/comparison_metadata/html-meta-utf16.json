@@ -1,0 +1,36 @@
+[
+  {
+    "path": "scripts/public_http.py",
+    "before_sha256": "a67acb23e9ab962d3c3cb9963fe5d6d9e3d72bc01c0bcd7828d4e9591525d32f",
+    "after_sha256": "59c40230c4ce4d094bea3e44251216d5eff4c982477f7d5fa855406c8cf0e6b2",
+    "hunks": [
+      {
+        "before_start": 725,
+        "after_start": 725,
+        "before": [],
+        "after": [
+          "    meta_override = None\n"
+        ]
+      },
+      {
+        "before_start": 727,
+        "after_start": 728,
+        "before": [],
+        "after": [
+          "        # HTML's byte prescan maps an in-document UTF-16 declaration to UTF-8.\n",
+          "        # An actual UTF-16 BOM or HTTP charset was already honored above.\n",
+          "        if media_type == \"text/html\" and charset and codecs.lookup(charset).name in {\"utf-16\", \"utf-16-le\", \"utf-16-be\"}:\n",
+          "            meta_override = charset = \"utf-8\"\n"
+        ]
+      },
+      {
+        "before_start": 740,
+        "after_start": 745,
+        "before": [],
+        "after": [
+          "        **({\"html_meta_encoding_override\": meta_override} if meta_override else {}),\n"
+        ]
+      }
+    ]
+  }
+]

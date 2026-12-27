@@ -723,8 +723,13 @@ def fetch_public_url(
     elif media_type == "text/html" and body.startswith((codecs.BOM_UTF16_LE, codecs.BOM_UTF16_BE)):
         bom_encoding = "utf-16"
     charset = bom_encoding or charset_from_content_type(content_type)
+    meta_override = None
     if charset is None and (not content_type or media_type in {"text/html", "application/xhtml+xml"}):
         charset = charset_from_html(body)
+        # HTML's byte prescan maps an in-document UTF-16 declaration to UTF-8.
+        # An actual UTF-16 BOM or HTTP charset was already honored above.
+        if media_type == "text/html" and charset and codecs.lookup(charset).name in {"utf-16", "utf-16-le", "utf-16-be"}:
+            meta_override = charset = "utf-8"
     charset = charset or "utf-8"
     try:
         decoded_body = body.decode(charset, errors="replace")
@@ -738,6 +743,7 @@ def fetch_public_url(
         "content_encoding": result.get("content_encoding"),
         "body": decoded_body,
         **({"html_bom_encoding": bom_encoding} if bom_encoding else {}),
+        **({"html_meta_encoding_override": meta_override} if meta_override else {}),
         "body_truncated": body_truncated,
         "collected_at": result["collected_at"],
         "redirects": result["redirects"],

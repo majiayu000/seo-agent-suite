@@ -151,9 +151,8 @@ def build_site_comparison_metadata(result, requested_url, runtime_policy):
     """
     result = _mapping(result)
     limits, headers, verified = _policy(runtime_policy)
-    # Earlier revisions did not honor HTML signatures and can disagree on
-    # lexical presence for the same bytes. Keep these captures incomparable.
-    if "html_bom_encoding" in _mapping(result.get("page")):
+    # Earlier decoders can disagree on all five signals for these same bytes.
+    if {"html_bom_encoding", "html_meta_encoding_override"}.intersection(_mapping(result.get("page"))):
         verified = False
     attribute_policy = _mapping(result.get("capture")).get("html_attribute_policy", _MISSING)
     revision = "2" if attribute_policy == "first_wins" else "1"
