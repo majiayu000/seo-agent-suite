@@ -1,0 +1,45 @@
+[
+  {
+    "path": "scripts/public_http.py",
+    "before_sha256": "6327d14c09594c5c7b3130cb4508ec8bdb919a38886642fd19f779108b920a41",
+    "after_sha256": "a67acb23e9ab962d3c3cb9963fe5d6d9e3d72bc01c0bcd7828d4e9591525d32f",
+    "hunks": [
+      {
+        "before_start": 6,
+        "after_start": 6,
+        "before": [],
+        "after": [
+          "import codecs\n"
+        ]
+      },
+      {
+        "before_start": 715,
+        "after_start": 716,
+        "before": [
+          "    charset = charset_from_content_type(content_type)\n",
+          "    if charset is None and (not content_type or content_type.split(\";\", 1)[0].strip().lower() in {\"text/html\", \"application/xhtml+xml\"}):\n"
+        ],
+        "after": [
+          "    media_type = (content_type or \"\").split(\";\", 1)[0].strip().lower()\n",
+          "    # For HTML a leading Unicode signature outranks HTTP and in-document\n",
+          "    # declarations. These codecs consume only the signature, not later U+FEFF.\n",
+          "    bom_encoding = None\n",
+          "    if media_type == \"text/html\" and body.startswith(codecs.BOM_UTF8):\n",
+          "        bom_encoding = \"utf-8-sig\"\n",
+          "    elif media_type == \"text/html\" and body.startswith((codecs.BOM_UTF16_LE, codecs.BOM_UTF16_BE)):\n",
+          "        bom_encoding = \"utf-16\"\n",
+          "    charset = bom_encoding or charset_from_content_type(content_type)\n",
+          "    if charset is None and (not content_type or media_type in {\"text/html\", \"application/xhtml+xml\"}):\n"
+        ]
+      },
+      {
+        "before_start": 730,
+        "after_start": 739,
+        "before": [],
+        "after": [
+          "        **({\"html_bom_encoding\": bom_encoding} if bom_encoding else {}),\n"
+        ]
+      }
+    ]
+  }
+]

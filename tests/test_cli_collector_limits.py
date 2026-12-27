@@ -31,16 +31,16 @@ def invoke(args):
 
 
 @contextmanager
-def offline_site():
+def offline_site(*, html=HTML, content_type="text/html"):
     site = cli.load_script('site_meta_audit.py')
     http = cli.load_script('public_http.py')
     def connection(*args, **kwargs):
         conn = Mock()
         def request(method, path, headers):
-            body = HTML if path == '/docs/' else b''
+            body = html if path == '/docs/' else b''
             response = Mock(status=200 if body else 404, length=len(body), chunked=False)
             response.read.side_effect = lambda size=-1: body if size < 0 else body[:size]
-            hs = {'content-type': 'text/html' if body else 'text/plain'}
+            hs = {'content-type': content_type if body else 'text/plain'}
             response.getheader.side_effect = hs.get
             response.getheaders.return_value = list(hs.items())
             conn.getresponse.return_value = response
