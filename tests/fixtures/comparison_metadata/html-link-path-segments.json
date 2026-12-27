@@ -1,0 +1,61 @@
+[
+  {
+    "path": "scripts/site_meta_audit.py",
+    "before_sha256": "35ef2aed81c8af2c5320274cd651624ddbf31eec966fb87c36824c61a3f43d61",
+    "after_sha256": "09d08f3fb79865325dc37be9f268148f36bceb41cd909c3859a3b1a1bb8fdf98",
+    "hunks": [
+      {
+        "before_start": 248,
+        "after_start": 248,
+        "before": [],
+        "after": [
+          "def resolve_html_link(base_url: str, reference: str) -> str:\n",
+          "    \"\"\"Resolve a metadata reference without folding empty HTTP path segments.\"\"\"\n",
+          "    target = urllib.parse.urlsplit(reference)\n",
+          "    if target.path and not target.path.startswith(\"/\") and not target.scheme and not target.netloc:\n",
+          "        base = urllib.parse.urlsplit(base_url)\n",
+          "        directory = base.path.rpartition(\"/\")[0] + \"/\"\n",
+          "        merged = directory + target.path\n",
+          "        if base.scheme in {\"http\", \"https\"} and base.netloc and \"//\" in merged:\n",
+          "            # RFC 3986 §5.2.3–4: remove dot segments from the merged path,\n",
+          "            # not empty segments. Never let \"..\" consume the authority root.\n",
+          "            parts = merged[1:].split(\"/\")\n",
+          "            resolved: list[str] = []\n",
+          "            for part in parts:\n",
+          "                if part == \"..\":\n",
+          "                    if resolved:\n",
+          "                        resolved.pop()\n",
+          "                elif part != \".\":\n",
+          "                    resolved.append(part)\n",
+          "            if parts[-1] in {\".\", \"..\"}:\n",
+          "                resolved.append(\"\")\n",
+          "            return urllib.parse.urlunsplit((base.scheme, base.netloc, \"/\" + \"/\".join(resolved),\n",
+          "                                            target.query, target.fragment))\n",
+          "    return urllib.parse.urljoin(base_url, reference)\n",
+          "\n",
+          "\n"
+        ]
+      },
+      {
+        "before_start": 258,
+        "after_start": 283,
+        "before": [
+          "                base = urllib.parse.urljoin(base_url, (parser.base_href or \"\").strip(html_space))\n"
+        ],
+        "after": [
+          "                base = resolve_html_link(base_url, (parser.base_href or \"\").strip(html_space))\n"
+        ]
+      },
+      {
+        "before_start": 260,
+        "after_start": 285,
+        "before": [
+          "                evidence[\"resolved_url\"] = redact_url(urllib.parse.urljoin(base, target)) if target else None\n"
+        ],
+        "after": [
+          "                evidence[\"resolved_url\"] = redact_url(resolve_html_link(base, target)) if target else None\n"
+        ]
+      }
+    ]
+  }
+]
