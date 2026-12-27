@@ -414,7 +414,11 @@ def collect_readmes(root: Path, max_input_bytes: int | None = None) -> list[dict
     readmes = []
     for path in readme_candidates(root):
         try:
-            lines = read_input_text(path, max_input_bytes, errors="replace").removeprefix("\ufeff").splitlines()
+            # Both read modes normalize CR and CRLF to LF. Other Unicode
+            # separators remain part of the Markdown source line.
+            lines = read_input_text(path, max_input_bytes, errors="replace").removeprefix("\ufeff").split("\n")
+            if lines[-1] == "":
+                lines.pop()  # Empty input or final line terminator, not an extra line.
         except InputTooLargeError as exc:
             readmes.append({"path": str(path.relative_to(root)), "status": "error", "reason_code": "input_too_large", "reason": str(exc)})
             continue

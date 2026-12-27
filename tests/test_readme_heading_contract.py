@@ -19,7 +19,7 @@ class ReadmeHeadingContract(unittest.TestCase):
     def collect(self, text):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            (root / 'README.md').write_text(text, encoding='utf-8')
+            (root / 'README.md').write_bytes(text.encode('utf-8'))
             return repo.collect_readmes(root)[0]
 
     def test_atx_levels_and_raw_unicode_evidence(self):
@@ -104,6 +104,41 @@ class ReadmeHeadingContract(unittest.TestCase):
                     self.assertEqual(row["first_heading"], "# Title" if line == "# Title" else None)
         for text in ("", "\n", " \t\n\u00a0\u2003", "\ufeff\n"):
             self.assertIsNone(self.collect(text)["first_non_empty"])
+
+    def test_non_markdown_separators_stay_inside_one_source_line(self):
+        for sep in ('\v', '\f', '\x1c', '\x1d', '\x1e', '\x85', '\u2028', '\u2029'):
+            with self.subTest(sep=repr(sep)):
+                first = 'Intro' + sep + '# Not a heading'
+                row = self.collect(first + '\n## Actual\n')
+                self.assertEqual((row['line_count'], row['first_non_empty'], row['first_heading']),
+                                 (2, first, '## Actual'))
+                fenced = '~~~text\nexample' + sep + '~~~\n# Still code\n~~~\n# After fence'
+                self.assertEqual(self.collect(fenced)['first_heading'], '# After fence')
+
+    def test_physical_line_counts_include_blank_lines_but_not_a_trailing_phantom(self):
+        for eol in ('\r', '\n', '\r\n'):
+            for text, count in (('', 0), (eol, 1), (eol * 2, 2), ('# A', 1),
+                                ('# A' + eol, 1), ('# A' + eol * 2, 2)):
+                with self.subTest(text=repr(text)):
+                    self.assertEqual(self.collect(text)['line_count'], count)
+
+    def test_packaged_cli_uses_physical_lines_with_or_without_a_byte_limit(self):
+        first = 'Intro\u2028# Inline text'
+        raw = (first + '\r\n## Actual\r').encode('utf-8-sig')
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / 'README.md').write_bytes(raw)
+            env = dict(os.environ, PATH='', PYTHONPATH=str(ROOT / 'src'))
+            for flags in ([], ['--max-input-bytes', str(len(raw))]):
+                with self.subTest(flags=flags):
+                    result = subprocess.run([sys.executable, '-m', 'seo_agent_suite', 'repo-baseline',
+                                             '--root', tmp, *flags, '--json'], cwd=tmp, env=env,
+                                            capture_output=True, text=True, timeout=10)
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    self.assertEqual(json.loads(result.stdout)['readmes'], [{
+                        'path': 'README.md', 'line_count': 2, 'first_heading': '## Actual',
+                        'first_non_empty': first,
+                    }])
 
     def test_discovery_order_and_fence_state_per_file(self):
         with tempfile.TemporaryDirectory() as tmp:
