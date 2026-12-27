@@ -518,6 +518,10 @@ def parse_scalar(value: str, *, sequence_item: bool = False) -> object:
     # above; a colon inside a URL or namespace is not a mapping separator.
     if sequence_item and (re.match(r"^[?-](?:[ \t]|$)", value) or re.search(r":(?:[ \t]|$)", value)):
         return None
+    # Block-scalar headers describe following lines; they are not the scalar text.
+    # This bounded parser only supports single-line values.
+    if value.startswith(("|", ">")):
+        raise ValueError("unsupported YAML block scalar; use a single-line discoverability value")
     # Aliases cannot be typed without resolving the document's anchors.
     if value.startswith("*"):
         return None
