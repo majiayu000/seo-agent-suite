@@ -65,8 +65,9 @@ def load_script(name: str):
     if not path.is_file():
         raise FileNotFoundError(f"missing script: {path}")
     mod_name = path.stem
-    existing = sys.modules.get(mod_name)
-    if existing is not None and getattr(existing, "__file__", None):
+    missing = object()
+    existing = sys.modules.get(mod_name, missing)
+    if getattr(existing, "__file__", None):
         existing_path = Path(existing.__file__).resolve()
         if existing_path == path.resolve():
             return existing
@@ -75,5 +76,14 @@ def load_script(name: str):
         raise ImportError(f"cannot load {path}")
     module = importlib.util.module_from_spec(spec)
     sys.modules[mod_name] = module
-    spec.loader.exec_module(module)
+    try:
+        spec.loader.exec_module(module)
+    except BaseException:
+        # Publish during execution for normal import identity, but only cache
+        # a successfully initialized collector across requests.
+        if existing is missing:
+            sys.modules.pop(mod_name, None)
+        else:
+            sys.modules[mod_name] = existing
+        raise
     return module
