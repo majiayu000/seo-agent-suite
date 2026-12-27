@@ -450,7 +450,8 @@ def sitemap_evidence(item: dict) -> dict:
     path: list[str] = []
     entry_loc_path: list[str] | None = None
     try:
-        parser.feed(str(item.get("body") or "").strip())
+        # Let XML recognize legal whitespace; stripping also repairs invalid documents.
+        parser.feed(str(item.get("body") or ""))
         if not truncated:
             parser.close()
         for event, element in parser.read_events():
