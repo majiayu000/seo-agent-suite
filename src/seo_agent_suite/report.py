@@ -73,6 +73,23 @@ def _infer_status(payload: Mapping[str, Any], findings: list[Mapping[str, Any]])
     return "ok"
 
 
+def _site_retest_action(summary: str, url: str, result: Mapping[str, Any]) -> dict[str, str]:
+    args = ["seo-agent", "site-meta", url]
+    if "execution" in result:
+        execution = result["execution"]
+        limits = execution.get("limits") if isinstance(execution, Mapping) else None
+        flags = {"max_http_attempts": "--max-http-attempts", "max_http_body_bytes": "--max-http-body-bytes"}
+        # An execution record signals an opt-in run. Never silently drop an
+        # unrecognized allowance or substitute actual usage for the limit.
+        if (not isinstance(limits, Mapping) or not limits
+                or any(k not in flags or type(v) is not int or v < 0 for k, v in limits.items())):
+            return {"summary": summary + " Use the original command with its HTTP allowances."}
+        for key, flag in flags.items():
+            if key in limits:
+                args.extend([flag, str(limits[key])])
+    return {"summary": summary, "retest": shlex.join([*args, "--json"])}
+
+
 def findings_from_site_audit(result: Mapping[str, Any]) -> list[dict[str, Any]]:
     findings: list[dict[str, Any]] = []
     page = result.get("page") if isinstance(result.get("page"), Mapping) else {}
@@ -89,10 +106,9 @@ def findings_from_site_audit(result: Mapping[str, Any]) -> list[dict[str, Any]]:
                 status="error",
                 detail=str(page.get("reason") or "fetch failed"),
                 evidence=[{"kind": "url", "value": url}],
-                action={
-                    "summary": "Confirm the URL is public http(s) and reachable from this environment.",
-                    "retest": f"seo-agent site-meta {url} --json",
-                },
+                action=_site_retest_action(
+                    "Confirm the URL is public http(s) and reachable from this environment.", url, result
+                ),
             )
         )
         return findings
@@ -169,12 +185,7 @@ def findings_from_site_audit(result: Mapping[str, Any]) -> list[dict[str, Any]]:
                     {"kind": "json_pointer", "path": f"/checks/{key}"},
                     {"kind": "url", "value": url},
                 ],
-                action=None
-                if present
-                else {
-                    "summary": f"Add or expose {label} for this URL.",
-                    "retest": f"seo-agent site-meta {url} --json",
-                },
+                action=None if present else _site_retest_action(f"Add or expose {label} for this URL.", url, result),
             )
         )
     return findings

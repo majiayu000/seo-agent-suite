@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import io
 import json
+import shlex
 import shutil
 import socket
 import subprocess
@@ -100,6 +101,38 @@ class CollectorLimitTests(unittest.TestCase):
                 with redirect_stdout(io.StringIO()) as out:
                     self.assertEqual(cli.main(args), 1)
                 self.assertIn('reason: ' + report['page']['reason'], out.getvalue())
+
+    def test_site_retests_replay_the_same_http_allowances_and_url(self):
+        for url, flags, finding_id in (
+            (URL, ['--max-http-attempts', '1'], 'site.meta.description.missing'),
+            (URL, ['--max-http-body-bytes', '256'], 'site.meta.description.missing'),
+            (URL, ['--max-http-attempts', '3', '--max-http-body-bytes', '256'], 'site.meta.description.missing'),
+            (URL + '?lang=en&view=guide', ['--max-http-attempts', '1'], 'site.fetch.failed'),
+            (URL + '?lang=en&view=guide', [], 'site.fetch.failed'),
+        ):
+            with self.subTest(url=url, flags=flags), offline_site():
+                code, report = invoke(['site', url, *flags, '--json'])
+                row = next(f for f in report['findings'] if f['id'] == finding_id)
+                # Tokenize shell punctuation as such: an unquoted '&' splits a command.
+                lexer = shlex.shlex(row['action']['retest'], posix=True, punctuation_chars=True)
+                lexer.whitespace_split = True
+                lexer.commenters = ''
+                command, *args = lexer
+                self.assertEqual(command, 'seo-agent')
+                self.assertEqual(args, ['site-meta', url, *flags, '--json'])
+                replay_code, replay = invoke(args)
+                self.assertEqual((replay_code, replay.get('execution')), (code, report.get('execution')))
+                self.assertIn(finding_id, {f['id'] for f in replay['findings']})
+
+    def test_incomplete_site_allowance_record_never_suggests_unbounded_retest(self):
+        for execution in (None, {}, {'limits': {}}, {'limits': {'max_http_attempts': False}},
+                          {'limits': {'max_http_attempts': -1}}, {'limits': {'max_http_body_bytes': '64'}},
+                          {'limits': {'max_http_attempts': 1, 'future_limit': 2}}):
+            with self.subTest(execution=execution):
+                report = enrich_site_result({'url': URL, 'page': {'status': 'error'}, 'execution': execution})
+                row = next(f for f in report['findings'] if f['id'] == 'site.fetch.failed')
+                self.assertNotIn('retest', row['action'])
+                self.assertIn('original command', row['action']['summary'])
 
     def test_site_direct_parity_actual_policy_and_exits(self):
         cases = ({}, {'max_http_attempts': 0}, {'max_http_attempts': 1},

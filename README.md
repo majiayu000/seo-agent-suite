@@ -86,7 +86,8 @@ success with limited body/auxiliary evidence returns 0; a refused page fetch
 returns 1. The direct-script `--fail-on` can gate limit warnings. Invalid limits return
 2. This option can be combined with `--max-http-attempts N`, which limits logical
 target attempts shared across the audit; `0` starts no HTTP attempts. Both flags
-are also available through the `site` command alias.
+are also available through the `site` command alias. Generated site finding
+retest commands keep the recorded allowances, even when collection stayed below them.
 
 Packaged CLI invocations with either explicit site limit retain `unknown`
 comparison configuration/completion and are incomparable, even when an allowance
