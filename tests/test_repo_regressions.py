@@ -51,6 +51,50 @@ class RepoRegressions(unittest.TestCase):
         ])
         self.assertEqual(set(payload["site"]), {"https://first.example", "https://site.example/docs/"})
 
+    def test_unexportable_python_url_does_not_discard_other_labels(self):
+        homepage = "https://site.example/docs/"
+        for value, detail in (("2026-12-28", "date/time"), ("nan", "non-finite")):
+            with self.subTest(value=value), tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                (root / "pyproject.toml").write_text(
+                    f'[project.urls]\nChangelog = {value}\nHomepage = "{homepage}"\n',
+                    encoding="utf-8",
+                )
+                code, payload, _, site = self.run_main(
+                    root, command=lambda *args, **kwargs: {"status": "unavailable"},
+                )
+                self.assertEqual(code, 1)
+                self.assertEqual(payload["manifests"]["python"]["urls"], {
+                    "Changelog": None, "Homepage": homepage,
+                })
+                self.assertEqual(len(payload["errors"]), 1)
+                self.assertEqual(payload["errors"][0]["path"], "pyproject.toml")
+                self.assertIn('project.urls["Changelog"]', payload["errors"][0]["reason"])
+                self.assertIn(detail, payload["errors"][0]["reason"])
+                self.assertEqual(set(payload["site"]), {homepage})
+                site.assert_called_once_with(homepage)
+
+    def test_unexportable_whole_python_urls_field_retains_field_error(self):
+        for value, detail in (("2026-12-28", "date/time"), ("nan", "non-finite")):
+            with self.subTest(value=value), tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                (root / "pyproject.toml").write_text(
+                    f'[project]\nurls = {value}\ndescription = "keep me"\n',
+                    encoding="utf-8",
+                )
+                code, payload, _, site = self.run_main(
+                    root, command=lambda *args, **kwargs: {"status": "unavailable"},
+                )
+                self.assertEqual(code, 1)
+                self.assertIsNone(payload["manifests"]["python"]["urls"])
+                self.assertEqual(payload["manifests"]["python"]["description"], "keep me")
+                self.assertEqual(len(payload["errors"]), 1)
+                self.assertEqual(payload["errors"][0]["path"], "pyproject.toml")
+                self.assertTrue(payload["errors"][0]["reason"].startswith("project.urls "))
+                self.assertIn(detail, payload["errors"][0]["reason"])
+                self.assertEqual(payload["site"], {})
+                site.assert_not_called()
+
     def test_invalid_python_homepage_retains_valid_sibling(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

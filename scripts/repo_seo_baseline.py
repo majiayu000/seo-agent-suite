@@ -263,19 +263,28 @@ def registry_name_error(name: object, registry: str, path: str) -> dict | None:
 
 def validate_toml_evidence(manifest: dict, table: str, errors: list[dict]) -> None:
     """Reject unsupported exported values without discarding valid sibling fields."""
-    for field, value in list(manifest.items()):
+    def validate_field(container: dict, field: str, location: str) -> None:
         try:
-            json.dumps(value, allow_nan=False)
+            json.dumps(container[field], allow_nan=False)
         except (TypeError, ValueError, RecursionError) as exc:
             detail = (
                 "contains a TOML date/time value" if isinstance(exc, TypeError)
                 else "contains a non-finite number" if isinstance(exc, ValueError)
                 else "exceeds supported nesting limits"
             )
-            reason = f"{table}.{field} {detail}"
+            reason = f"{location} {detail}"
             errors.append({"status": "error", "path": manifest["path"], "reason": reason})
-            manifest[field] = None
+            container[field] = None
             manifest.update({"status": "error", "reason": reason})
+
+    for field, value in list(manifest.items()):
+        if table == "project" and field == "urls" and isinstance(value, dict):
+            # URL labels are independent declarations. An unexportable sibling
+            # cannot invalidate an otherwise usable Homepage.
+            for label in value:
+                validate_field(value, label, f"{table}.urls[{json.dumps(label)}]")
+        else:
+            validate_field(manifest, field, f"{table}.{field}")
 
 
 def npm_manifest_paths(root: Path, *, onerror: Callable[[OSError], None] | None = None) -> Iterator[Path]:
