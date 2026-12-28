@@ -1,0 +1,29 @@
+[
+  {
+    "path": "scripts/site_meta_audit.py",
+    "before_sha256": "8435d6fdaa9095402dfcf711882be737f3139b07086caa5522c5f36297c60f0a",
+    "after_sha256": "1587e59231eb1fe28f883875d76138196602138ead88f75df5f0711df7d21540",
+    "hunks": [
+      {
+        "before_start": 636,
+        "after_start": 636,
+        "before": [
+          "    content_type = str(item.get(\"content_type\") or \"\").lower()\n"
+        ],
+        "after": [
+          "    media_type = str(item.get(\"content_type\") or \"\").split(\";\", 1)[0].strip().lower()\n"
+        ]
+      },
+      {
+        "before_start": 639,
+        "after_start": 639,
+        "before": [
+          "    if \"text/html\" in content_type or (filename != \"sitemap.xml\" and robots_looks_like_html(robots_text(item).strip())):\n"
+        ],
+        "after": [
+          "    if media_type in {\"text/html\", \"application/xhtml+xml\"} or (filename != \"sitemap.xml\" and robots_looks_like_html(robots_text(item).strip())):\n"
+        ]
+      }
+    ]
+  }
+]
