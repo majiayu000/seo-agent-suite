@@ -247,6 +247,15 @@ def cmd_mcp(_: argparse.Namespace) -> int:
     return 0
 
 
+class _VersionExit(SystemExit):
+    """Successful early exit for the global --version action."""
+
+
+class _VersionAction(argparse.Action):
+    def __call__(self, parser, namespace, values, option_string=None):
+        raise _VersionExit(cmd_version(namespace))
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="seo-agent",
@@ -255,7 +264,7 @@ def build_parser() -> argparse.ArgumentParser:
             "Works with Codex skills, Cursor, Claude Code, or MCP."
         ),
     )
-    parser.add_argument("--version", action="store_true", help="Print version and exit.")
+    parser.add_argument("--version", action=_VersionAction, nargs=0, help="Print version and exit.")
     sub = parser.add_subparsers(dest="command")
 
     p_ver = sub.add_parser("version", help="Show package / schema version and suite root.")
@@ -317,9 +326,10 @@ def build_parser() -> argparse.ArgumentParser:
 
 def main(argv: Sequence[str] | None = None) -> int:
     parser = build_parser()
-    args = parser.parse_args(list(argv) if argv is not None else None)
-    if getattr(args, "version", False) and not getattr(args, "command", None):
-        return cmd_version(args)
+    try:
+        args = parser.parse_args(list(argv) if argv is not None else None)
+    except _VersionExit as exc:
+        return int(exc.code)
     if not getattr(args, "command", None):
         parser.print_help()
         return 2
