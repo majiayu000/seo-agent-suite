@@ -1,0 +1,24 @@
+[
+  {
+    "path": "scripts/site_meta_audit.py",
+    "before_sha256": "a9a9bf3b0a3d759cf176db33359542ee3496c2a10eabfdeefb644372b58c170e",
+    "after_sha256": "4cbb0f4c8146e3b3d9fec7f35640416a4f8d8c0a0fd4e2d6595af3d01261ea9a",
+    "hunks": [
+      {
+        "before_start": 574,
+        "after_start": 574,
+        "before": [
+          "    for line in robots_lines(body[:500]):\n"
+        ],
+        "after": [
+          "    sample = body[:500]\n",
+          "    # A conforming HTML document can omit its <html> start tag. Anchor the\n",
+          "    # doctype at the document start, so examples in robots fields stay text.\n",
+          "    if re.match(r\"[ \\t\\n\\f\\r]*<!doctype[ \\t\\n\\f\\r]+html(?=[ \\t\\n\\f\\r>])\", sample, re.I | re.ASCII):\n",
+          "        return True\n",
+          "    for line in robots_lines(sample):\n"
+        ]
+      }
+    ]
+  }
+]
