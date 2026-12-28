@@ -1,0 +1,43 @@
+[
+  {
+    "path": "scripts/public_http.py",
+    "before_sha256": "59c40230c4ce4d094bea3e44251216d5eff4c982477f7d5fa855406c8cf0e6b2",
+    "after_sha256": "7c7de00223ad812c5e21dbf7596b411240eceb950b2540ed5baa50b75e2eaa12",
+    "hunks": [
+      {
+        "before_start": 700,
+        "after_start": 700,
+        "before": [],
+        "after": [
+          "class _CapturedResponse(dict):\n",
+          "    \"\"\"Keep bounded source octets available to XML consumers, out of public mapping fields.\"\"\"\n",
+          "    body_bytes: bytes\n",
+          "\n",
+          "\n"
+        ]
+      },
+      {
+        "before_start": 737,
+        "after_start": 742,
+        "before": [
+          "    return {\n"
+        ],
+        "after": [
+          "    response = _CapturedResponse({\n"
+        ]
+      },
+      {
+        "before_start": 752,
+        "after_start": 757,
+        "before": [
+          "    }\n"
+        ],
+        "after": [
+          "    })\n",
+          "    response.body_bytes = body\n",
+          "    return response\n"
+        ]
+      }
+    ]
+  }
+]

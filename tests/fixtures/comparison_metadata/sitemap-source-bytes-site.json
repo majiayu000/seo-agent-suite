@@ -1,0 +1,84 @@
+[
+  {
+    "path": "scripts/site_meta_audit.py",
+    "before_sha256": "4cbb0f4c8146e3b3d9fec7f35640416a4f8d8c0a0fd4e2d6595af3d01261ea9a",
+    "after_sha256": "4c29aede9d7fe974dce8e6a4968987d2468a58243a69fc8ef1adf7dc13a51151",
+    "hunks": [
+      {
+        "before_start": 6,
+        "after_start": 6,
+        "before": [],
+        "after": [
+          "import codecs\n"
+        ]
+      },
+      {
+        "before_start": 11,
+        "after_start": 12,
+        "before": [],
+        "after": [
+          "from email.message import Message\n"
+        ]
+      },
+      {
+        "before_start": 538,
+        "after_start": 540,
+        "before": [
+          "        parser.feed(str(item.get(\"body\") or \"\"))\n"
+        ],
+        "after": [
+          "        data = getattr(item, \"body_bytes\", None)\n",
+          "        if data is None:\n",
+          "            # Already-decoded, explicitly supplied response (e.g. fixture or embedding).\n",
+          "            data = str(item.get(\"body\") or \"\")\n",
+          "        else:\n",
+          "            # An XML signature takes precedence over MIME charset; otherwise the\n",
+          "            # XML parser handles its own encoding declaration/default from bytes.\n",
+          "            charset = next((label for sig, label in (\n",
+          "                (codecs.BOM_UTF32_LE, \"utf-32\"), (codecs.BOM_UTF32_BE, \"utf-32\"),\n",
+          "                (codecs.BOM_UTF16_LE, \"utf-16\"), (codecs.BOM_UTF16_BE, \"utf-16\"),\n",
+          "                (codecs.BOM_UTF8, \"utf-8-sig\")) if data.startswith(sig)), None)\n",
+          "            if charset is None:\n",
+          "                mime = Message()\n",
+          "                mime[\"Content-Type\"] = item.get(\"content_type\") or \"\"\n",
+          "                if mime.get_param(\"charset\") is not None:\n",
+          "                    charset = public_http.charset_from_content_type(mime[\"Content-Type\"])\n",
+          "                    if charset is None:\n",
+          "                        raise LookupError(\"Unsupported XML transport charset\")\n",
+          "            if charset:\n",
+          "                decoder = codecs.getincrementaldecoder(charset)(errors=\"strict\")\n",
+          "                data = decoder.decode(data, final=not truncated)\n",
+          "        parser.feed(data)\n"
+        ]
+      },
+      {
+        "before_start": 567,
+        "after_start": 590,
+        "before": [
+          "    except ElementTree.ParseError as exc:\n"
+        ],
+        "after": [
+          "    except (ElementTree.ParseError, UnicodeError) as exc:\n"
+        ]
+      },
+      {
+        "before_start": 569,
+        "after_start": 592,
+        "before": [],
+        "after": [
+          "    except (LookupError, ValueError):\n",
+          "        return {**evidence, \"scope\": \"unsupported_encoding\", \"well_formed\": None}\n"
+        ]
+      },
+      {
+        "before_start": 601,
+        "after_start": 626,
+        "before": [],
+        "after": [
+          "        if evidence.get(\"scope\") == \"unsupported_encoding\":\n",
+          "            return False, \"unsupported XML character encoding\"\n"
+        ]
+      }
+    ]
+  }
+]
