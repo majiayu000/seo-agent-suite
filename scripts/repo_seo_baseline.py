@@ -128,7 +128,8 @@ def nonnegative_input_bytes(value: str) -> int:
 def read_json(path: Path, max_input_bytes: int | None = None) -> tuple[dict | None, dict | None]:
     try:
         data = json.loads(
-            read_input_text(path, max_input_bytes),
+            # npm accepts one UTF-8 stream signature. Count its bytes before decoding.
+            read_input_text(path, max_input_bytes).removeprefix("\ufeff"),
             parse_float=finite_json_number,
             parse_constant=finite_json_number,
         )
