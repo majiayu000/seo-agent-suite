@@ -9,6 +9,7 @@ import math
 import os
 import re
 import shutil
+import stat
 import subprocess
 import sys
 import urllib.parse
@@ -710,20 +711,36 @@ def collect_community_files(root: Path, max_input_bytes: int | None = None) -> d
             "support": ["SUPPORT.md", "SUPPORT"],
         }.items()},
     }
-    template_candidates = sorted(
-        str(path.relative_to(root)) for path in issue_templates.iterdir()
-        if path.is_file() and path.suffix.lower() in {".md", ".yml"}
-        and path.name.lower() != "config.yml" and path.stat().st_size > 0
-    ) if issue_templates.is_dir() else []
+    template_candidates = []
+    template_errors = []
+    try:
+        for path in issue_templates.iterdir():
+            if path.suffix.lower() not in {".md", ".yml"} or path.name.lower() == "config.yml":
+                continue
+            try:
+                info = path.stat()
+            except (FileNotFoundError, NotADirectoryError):
+                continue  # Vanished entries and dangling links are not regular files.
+            except OSError:
+                template_errors.append(str(path.relative_to(root)))
+                continue
+            if stat.S_ISREG(info.st_mode) and info.st_size > 0:
+                template_candidates.append(str(path.relative_to(root)))
+    except (FileNotFoundError, NotADirectoryError):
+        pass
+    except OSError:
+        template_errors.append(str(issue_templates.relative_to(root)))
+    template_candidates.sort()
     return {
         **{key: bool(value) for key, value in paths.items()},
-        "issue_templates": bool(template_candidates),
+        "issue_templates": True if template_candidates else (None if template_errors else False),
+        **({"issue_template_errors": sorted(set(template_errors))} if template_errors else {}),
         "community_file_paths": paths,
         "issue_template_candidates": template_candidates,
     }
 
 
-def evaluate_shipwise_project(root: Path, project_yaml: Path, max_input_bytes: int | None = None) -> dict:
+def evaluate_shipwise_project(root: Path, project_yaml: Path, max_input_bytes: int | None = None, *, community_files: dict | None = None) -> dict:
     discoverability = parse_shipwise_discoverability(project_yaml, max_input_bytes)
     topics = discoverability.get("topics")
     keywords = discoverability.get("keywords")
@@ -761,7 +778,8 @@ def evaluate_shipwise_project(root: Path, project_yaml: Path, max_input_bytes: i
         homepage_has_credentials = parsed_homepage.username is not None or parsed_homepage.password is not None
         normalized_homepage = public_http.redact_url(normalized_homepage)
         discoverability["homepage_url"] = public_http.redact_url(str(homepage))
-    community_files = collect_community_files(root, max_input_bytes)
+    if community_files is None:
+        community_files = collect_community_files(root, max_input_bytes)
 
     invalid_topics = [
         item for item in topics
@@ -833,6 +851,10 @@ def evaluate_shipwise_project(root: Path, project_yaml: Path, max_input_bytes: i
         ),
     }
 
+    if community_files["issue_templates"] is None:
+        for name in ("issue_templates", "support_path"):
+            if checks[name]["status"] != "ok":
+                checks[name].update(status="unknown", reason="Issue-template discovery was incomplete.")
     checks.update(type_errors)
 
     return {
@@ -850,6 +872,10 @@ def evaluate_shipwise_project(root: Path, project_yaml: Path, max_input_bytes: i
 
 def collect_errors(evidence: dict, *, retest_homepages: set[str] | None = None) -> list[dict]:
     errors: list[dict] = []
+    for path in evidence.get("community_files", {}).get("issue_template_errors", []):
+        errors.append({"surface": "community", "status": "error", "path": path,
+                       "reason_code": "issue_template_discovery_error",
+                       "reason": "Could not fully inspect issue-template candidates."})
     for item in evidence.get("manifests", {}).get("errors", []):
         errors.append({"surface": "manifest", **item})
 
@@ -1078,11 +1104,12 @@ def main() -> int:
         if cargo.get("status") != "error" and cargo.get("name") and public_target and cargo["name"] not in crate_names:
             crate_names.append(cargo["name"])
 
+    community_files = collect_community_files(root, args.max_input_bytes)
     shipwise = {}
     if args.project_yaml:
         project_yaml = Path(args.project_yaml).resolve()
         try:
-            shipwise = evaluate_shipwise_project(root, project_yaml, args.max_input_bytes)
+            shipwise = evaluate_shipwise_project(root, project_yaml, args.max_input_bytes, community_files=community_files)
         except InputTooLargeError as exc:
             shipwise = {"project_yaml": str(project_yaml), "status": "error", "reason_code": "input_too_large", "reason": str(exc)}
         except ValueError as exc:
@@ -1117,7 +1144,7 @@ def main() -> int:
             "crates": {crate: crate_registry_check(crate, next((item.get("version") for item in cargo_packages if item.get("name") == crate), None), expected_repository) for crate in crate_names},
         },
         "site": site,
-        "community_files": collect_community_files(root, args.max_input_bytes),
+        "community_files": community_files,
         "shipwise": shipwise,
     }
     if args.max_input_bytes is not None:
