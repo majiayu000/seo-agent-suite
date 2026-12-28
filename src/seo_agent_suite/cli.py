@@ -99,7 +99,7 @@ def cmd_repo_baseline(args: argparse.Namespace) -> int:
         argv.append(f"--npm={npm}")
     for crate in args.crate or []:
         argv.append(f"--crate={crate}")
-    if args.project_yaml:
+    if args.project_yaml is not None:
         argv.append(f"--project-yaml={args.project_yaml}")
 
     if getattr(args, "max_input_bytes", None) is not None:

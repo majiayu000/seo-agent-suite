@@ -1102,6 +1102,10 @@ def main() -> int:
     )
     parser.add_argument("--json", action="store_true", help="Emit JSON Report Envelope.")
     args = parser.parse_args()
+    if args.root == "":
+        parser.error("--root must be a nonempty path")
+    if args.project_yaml == "":
+        parser.error("--project-yaml must be a nonempty path")
 
     root = Path(args.root).resolve()
     if not root.is_dir():
