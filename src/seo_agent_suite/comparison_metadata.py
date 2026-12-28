@@ -328,6 +328,8 @@ def validate_site_comparison_metadata(report, requested_url=_MISSING, runtime_po
                 if _pointer(report, ref) is _MISSING:
                     errors.append("unresolved evidence pointer")
     findings = report.get("findings")
+    if not isinstance(findings, list) or not all(isinstance(f, dict) for f in findings):
+        errors.append("containing report findings must be an array of objects")
     ids = [f.get("id") for f in findings if isinstance(f, dict)] if isinstance(findings, list) else []
     if isinstance(rows, list):
         for row in rows:

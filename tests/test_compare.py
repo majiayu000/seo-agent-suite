@@ -78,6 +78,26 @@ class CompareTests(unittest.TestCase):
                         current = current[key]
         self.assertEqual(compare(before, after), result)
 
+    def test_findings_must_be_an_array_of_objects_even_without_legacy_links(self):
+        before, after = report(False), report(True)
+        # Legacy links may be empty, including when a valid findings array is empty.
+        after["findings"] = []
+        attach(after)
+        self.assertEqual(compare(before, after)["counts"]["resolved"], 5)
+        for mode in ("absent", "null", "object", "nonobject_item"):
+            with self.subTest(mode=mode):
+                malformed = copy.deepcopy(after)
+                if mode == "absent":
+                    del malformed["findings"]
+                else:
+                    malformed["findings"] = {
+                        "null": None, "object": {}, "nonobject_item": ["observed"],
+                    }[mode]
+                for side, pair in (("after", (before, malformed)), ("before", (malformed, before))):
+                    result = self.assert_incomparable(*pair)
+                    self.assertEqual(result["reasons"][0]["input"], side)
+                    self.assertEqual(result["reasons"][0]["code"], "invalid_comparison_metadata")
+
     def test_legacy_never_upgraded(self):
         before = report()
         del before["comparison"]
