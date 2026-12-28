@@ -4,11 +4,13 @@
 from __future__ import annotations
 
 import argparse
+import codecs
 import json
 import re
 import sys
 import urllib.parse
 from datetime import datetime, timezone
+from email.message import Message
 from html import unescape
 from html.parser import HTMLParser
 from io import StringIO
@@ -536,7 +538,28 @@ def sitemap_evidence(item: dict) -> dict:
     entry_loc_path: list[str] | None = None
     try:
         # Let XML recognize legal whitespace; stripping also repairs invalid documents.
-        parser.feed(str(item.get("body") or ""))
+        data = getattr(item, "body_bytes", None)
+        if data is None:
+            # Already-decoded, explicitly supplied response (e.g. fixture or embedding).
+            data = str(item.get("body") or "")
+        else:
+            # An XML signature takes precedence over MIME charset; otherwise the
+            # XML parser handles its own encoding declaration/default from bytes.
+            charset = next((label for sig, label in (
+                (codecs.BOM_UTF32_LE, "utf-32"), (codecs.BOM_UTF32_BE, "utf-32"),
+                (codecs.BOM_UTF16_LE, "utf-16"), (codecs.BOM_UTF16_BE, "utf-16"),
+                (codecs.BOM_UTF8, "utf-8-sig")) if data.startswith(sig)), None)
+            if charset is None:
+                mime = Message()
+                mime["Content-Type"] = item.get("content_type") or ""
+                if mime.get_param("charset") is not None:
+                    charset = public_http.charset_from_content_type(mime["Content-Type"])
+                    if charset is None:
+                        raise LookupError("Unsupported XML transport charset")
+            if charset:
+                decoder = codecs.getincrementaldecoder(charset)(errors="strict")
+                data = decoder.decode(data, final=not truncated)
+        parser.feed(data)
         if not truncated:
             parser.close()
         for event, element in parser.read_events():
@@ -565,8 +588,10 @@ def sitemap_evidence(item: dict) -> dict:
             path.pop()
         if not truncated:
             evidence["well_formed"] = True
-    except ElementTree.ParseError as exc:
+    except (ElementTree.ParseError, UnicodeError) as exc:
         evidence["error"] = str(exc)
+    except (LookupError, ValueError):
+        return {**evidence, "scope": "unsupported_encoding", "well_formed": None}
     return evidence
 
 
@@ -599,6 +624,8 @@ def resource_present(item: dict, filename: str, evidence: dict | None = None) ->
         return False, "looks like HTML, not a crawl resource"
     if filename == "sitemap.xml":
         evidence = evidence if evidence is not None else sitemap_evidence(item)
+        if evidence.get("scope") == "unsupported_encoding":
+            return False, "unsupported XML character encoding"
         if evidence.get("error") or evidence.get("root") is None:
             return False, "invalid sitemap XML"
         if evidence["root"] not in {"urlset", "sitemapindex"}:

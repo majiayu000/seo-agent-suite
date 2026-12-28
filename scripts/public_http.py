@@ -698,6 +698,11 @@ def http_check(url: str, timeout: int = 15, *, budget: HTTPAttemptBudget | None 
     return {key: value for key, value in result.items() if key != "body"}
 
 
+class _CapturedResponse(dict):
+    """Keep bounded source octets available to XML consumers, out of public mapping fields."""
+    body_bytes: bytes
+
+
 def fetch_public_url(
     url: str, timeout: int = DEFAULT_TIMEOUT_SECONDS, *, max_body_bytes: int = DEFAULT_MAX_BODY_BYTES,
     budget: HTTPAttemptBudget | None = None,
@@ -735,7 +740,7 @@ def fetch_public_url(
         decoded_body = body.decode(charset, errors="replace")
     except (LookupError, ValueError, TypeError, UnicodeError):
         decoded_body = body.decode("utf-8", errors="replace")
-    return {
+    response = _CapturedResponse({
         "status": "ok",
         "url": result["url"],
         "http_status": result["http_status"],
@@ -750,7 +755,9 @@ def fetch_public_url(
         "x_robots_tag": result["x_robots_tag"],
         "link_headers": result["link_headers"],
         **({key: result[key] for key in ("reason_code", "reason")} if result.get("reason_code") == "http_body_budget_exhausted" else {}),
-    }
+    })
+    response.body_bytes = body
+    return response
 
 
 def robots_path_allowed(robots_body: str, path: str, *, user_agent: str = USER_AGENT) -> bool:

@@ -82,6 +82,7 @@ _TEXTAREA_PARSER = {"MetaParser": "8be9a1450fc9e85fa00d3250dbbc6a248bb4c4f06aa3c
 # separately exclude pages for which the signature actually selected decoding.
 _HTML_BOM_SOURCE = {"fetch_public_url": "c278fe8a094f3bb29f9f4ff9b3762aec703161d7299b9bf0fbe99b55b55b92a3"}
 _HTML_META_UTF16_SOURCE = {"fetch_public_url": "b8e411b31f7ce407ae9b32d37f26c5ebabd162086de08b161bae419bd32adf83"}
+_SITEMAP_BYTES_SOURCE = {"fetch_public_url": "88ab966c71fdf75fccb10c56bd39b4931eef48a1d29c458f9fde56b4b9926f17"}
 _MISSING = object()
 
 
@@ -201,7 +202,8 @@ def resolve_site_runtime_policy(module, *, audit_options=_MISSING):
     def known(function, name):
         recognized = _known(function, name, sources)
         if not recognized and attribute_variant and name == "fetch_public_url":
-            recognized = _known(function, name, _HTML_BOM_SOURCE) or _known(function, name, _HTML_META_UTF16_SOURCE)
+            recognized = (_known(function, name, _HTML_BOM_SOURCE) or _known(function, name, _HTML_META_UTF16_SOURCE)
+                          or _known(function, name, _SITEMAP_BYTES_SOURCE))
         return (recognized
                 and (not attempt_variant or name == "default_request_headers"
                      or all(_bound_default(function, parameter) is None for parameter in budgets)))
