@@ -609,11 +609,12 @@ def decode_yaml_quoted_string(content: str) -> str:
 
 
 def parse_scalar(value: str, *, sequence_item: bool = False) -> object:
-    value = value.strip()
+    # YAML 1.2.2 §5.5: only ASCII space and tab separate inline tokens.
+    value = value.strip(" \t")
     tag = None
     # Properties precede scalar content; quoted property/comment characters
     # remain literal text rather than participating in type classification.
-    while match := re.match(r"(!\S*|&\S+)(?:\s+|$)", value):
+    while match := re.match(r"(![^ \t]*|&[^ \t]+)(?:[ \t]+|$)", value):
         property_value = match.group(1)
         if property_value.startswith("!"):
             tag = property_value
@@ -623,14 +624,14 @@ def parse_scalar(value: str, *, sequence_item: bool = False) -> object:
     quoted_token = r'''("(?:[^"\\]|\\.)*"|'(?:[^']|'')*')'''
     if sequence_item and re.match(quoted_token + r"[ \t]*:(?:[ \t]|$)", value):
         return None  # A quoted mapping key, not a quoted scalar item.
-    quoted = re.fullmatch(quoted_token + r"(?:\s+#.*)?", value)
+    quoted = re.fullmatch(quoted_token + r"(?:[ \t]+#.*)?", value)
     if quoted:
         literal = quoted.group(1)
         content = literal[1:-1]
         return content.replace("''", "'") if literal.startswith("'") else decode_yaml_quoted_string(content)
     if quote_kind := {"'": "single", '"': "double"}.get(value[:1]):
         raise ValueError(f"unsupported or malformed {quote_kind}-quoted YAML scalar")
-    value = re.split(r"(?:^|\s+)#", value, maxsplit=1)[0].rstrip()
+    value = re.split(r"(?:^|[ \t]+)#", value, maxsplit=1)[0].rstrip(" \t")
     # A compact block collection can start on the same line as its sequence
     # indicator. It is not a scalar keyword. Quoted literals were handled
     # above; a colon inside a URL or namespace is not a mapping separator.
@@ -679,7 +680,7 @@ def parse_shipwise_discoverability(path: Path, max_input_bytes: int | None = Non
     data: dict[str, object] = {}
 
     for line_number, line in enumerate(lines, start=1):
-        if not line.strip() or line.lstrip().startswith("#"):
+        if not line.strip(" \t") or line.lstrip(" \t").startswith("#"):
             continue
         if not line.startswith(" "):
             # Keep reading sibling keys without consuming their values. A
@@ -721,7 +722,7 @@ def parse_shipwise_discoverability(path: Path, max_input_bytes: int | None = Non
         raw_value = line[separator.end():]
         if key in data:
             raise ValueError(f"{path}: duplicate discoverability key at line {line_number}")
-        empty_header = not raw_value.strip() or raw_value.lstrip().startswith("#")
+        empty_header = not raw_value.strip(" \t") or raw_value.lstrip(" \t").startswith("#")
         value = [] if empty_header else parse_scalar(raw_value)
         data[key] = value
         # An inline [] is a complete value, not the start of a block sequence.
