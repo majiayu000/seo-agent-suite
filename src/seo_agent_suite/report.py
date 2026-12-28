@@ -76,7 +76,9 @@ def _infer_status(payload: Mapping[str, Any], findings: list[Mapping[str, Any]])
 def _site_retest_action(summary: str, url: str | None, result: Mapping[str, Any]) -> dict[str, str]:
     if url is None:
         return {"summary": summary + " Correct the URL in the original command and keep its HTTP allowances."}
-    args = ["seo-agent", "site-meta", url]
+    args = ["seo-agent", "site-meta"]
+    if not url.startswith("-"):
+        args.append(url)
     if "execution" in result:
         execution = result["execution"]
         limits = execution.get("limits") if isinstance(execution, Mapping) else None
@@ -89,7 +91,10 @@ def _site_retest_action(summary: str, url: str | None, result: Mapping[str, Any]
         for key, flag in flags.items():
             if key in limits:
                 args.extend([flag, str(limits[key])])
-    return {"summary": summary, "retest": shlex.join([*args, "--json"])}
+    args.append("--json")
+    if url.startswith("-"):
+        args.extend(["--", url])
+    return {"summary": summary, "retest": shlex.join(args)}
 
 
 def findings_from_site_audit(result: Mapping[str, Any], *, retest_target_exact: bool = True) -> list[dict[str, Any]]:
