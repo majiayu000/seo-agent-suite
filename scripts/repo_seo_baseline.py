@@ -1000,6 +1000,7 @@ def npm_registry_check(name: str, local_version: object = None, expected_reposit
 
 
 def crate_registry_check(name: str, local_version: object = None, expected_repository: object = None) -> dict:
+    local_version = local_version if isinstance(local_version, str) and local_version.strip() else None
     url = "https://crates.io/api/v1/crates/" + urllib.parse.quote(name, safe="")
     response = public_http.fetch_public_url(url)
     result = {key: value for key, value in response.items() if key != "body"}
@@ -1014,7 +1015,8 @@ def crate_registry_check(name: str, local_version: object = None, expected_repos
             raise ValueError("truncated crates.io response")
         data = json.loads(response.get("body", ""), parse_float=finite_json_number, parse_constant=finite_json_number)
         crate = data.get("crate") if isinstance(data, dict) else None
-        if not isinstance(crate, dict) or crate.get("id") != name or not isinstance(crate.get("max_version"), str):
+        if (not isinstance(crate, dict) or crate.get("id") != name
+                or not isinstance(crate.get("max_version"), str) or not crate["max_version"].strip()):
             raise ValueError("crates.io response lacks exact crate identity/version")
         repository = crate.get("repository")
         result.update({"name": crate["id"], "published_version": crate["max_version"],
