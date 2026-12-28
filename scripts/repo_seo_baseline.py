@@ -96,8 +96,12 @@ class InputTooLargeError(ValueError):
     """A direct collector input failed the optional per-file byte admission."""
 
 
-def read_input_text(path: Path, max_input_bytes: int | None = None, *, errors: str = "strict") -> str:
+def read_input_text(path: Path, max_input_bytes: int | None = None, *, errors: str = "strict",
+                    preserve_newlines: bool = False) -> str:
     if max_input_bytes is None:
+        if preserve_newlines:
+            with path.open("r", encoding="utf-8", errors=errors, newline="") as stream:
+                return stream.read()
         return path.read_text(encoding="utf-8", errors=errors)
     if isinstance(max_input_bytes, bool) or not isinstance(max_input_bytes, int) or max_input_bytes < 0:
         raise ValueError("max_input_bytes must be a nonnegative integer or None")
@@ -112,8 +116,8 @@ def read_input_text(path: Path, max_input_bytes: int | None = None, *, errors: s
             data.extend(chunk)
     if len(data) > max_input_bytes:
         raise InputTooLargeError(f"input exceeds max-input-bytes ({max_input_bytes} bytes)")
-    # Match read_text's UTF-8 and universal-newline policy after admission.
-    return data.decode("utf-8", errors=errors).replace("\r\n", "\n").replace("\r", "\n")
+    text = data.decode("utf-8", errors=errors)
+    return text if preserve_newlines else text.replace("\r\n", "\n").replace("\r", "\n")
 
 
 def nonnegative_input_bytes(value: str) -> int:
@@ -153,7 +157,8 @@ def read_toml(path: Path, max_input_bytes: int | None = None) -> tuple[dict | No
     if not tomllib:
         return None, {"status": "error", "path": str(path), "reason": "tomllib unavailable on Python <3.11"}
     try:
-        return tomllib.loads(read_input_text(path, max_input_bytes)), None
+        # TOML permits LF and CRLF. Leave bare CR for the parser to reject.
+        return tomllib.loads(read_input_text(path, max_input_bytes, preserve_newlines=True)), None
     except InputTooLargeError as exc:
         return None, {"status": "error", "path": str(path), "reason_code": "input_too_large", "reason": str(exc)}
     except UnicodeDecodeError as exc:
