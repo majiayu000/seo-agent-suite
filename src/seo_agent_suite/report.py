@@ -73,7 +73,9 @@ def _infer_status(payload: Mapping[str, Any], findings: list[Mapping[str, Any]])
     return "ok"
 
 
-def _site_retest_action(summary: str, url: str, result: Mapping[str, Any]) -> dict[str, str]:
+def _site_retest_action(summary: str, url: str | None, result: Mapping[str, Any]) -> dict[str, str]:
+    if url is None:
+        return {"summary": summary + " Correct the URL in the original command and keep its HTTP allowances."}
     args = ["seo-agent", "site-meta", url]
     if "execution" in result:
         execution = result["execution"]
@@ -90,10 +92,11 @@ def _site_retest_action(summary: str, url: str, result: Mapping[str, Any]) -> di
     return {"summary": summary, "retest": shlex.join([*args, "--json"])}
 
 
-def findings_from_site_audit(result: Mapping[str, Any]) -> list[dict[str, Any]]:
+def findings_from_site_audit(result: Mapping[str, Any], *, retest_target_exact: bool = True) -> list[dict[str, Any]]:
     findings: list[dict[str, Any]] = []
     page = result.get("page") if isinstance(result.get("page"), Mapping) else {}
     url = str(result.get("url") or "")
+    retest_url = url if retest_target_exact else None
 
     if page.get("status") == "error":
         findings.append(
@@ -107,7 +110,7 @@ def findings_from_site_audit(result: Mapping[str, Any]) -> list[dict[str, Any]]:
                 detail=str(page.get("reason") or "fetch failed"),
                 evidence=[{"kind": "url", "value": url}],
                 action=_site_retest_action(
-                    "Confirm the URL is public http(s) and reachable from this environment.", url, result
+                    "Confirm the URL is public http(s) and reachable from this environment.", retest_url, result
                 ),
             )
         )
@@ -185,7 +188,7 @@ def findings_from_site_audit(result: Mapping[str, Any]) -> list[dict[str, Any]]:
                     {"kind": "json_pointer", "path": f"/checks/{key}"},
                     {"kind": "url", "value": url},
                 ],
-                action=None if present else _site_retest_action(f"Add or expose {label} for this URL.", url, result),
+                action=None if present else _site_retest_action(f"Add or expose {label} for this URL.", retest_url, result),
             )
         )
     return findings
@@ -324,8 +327,8 @@ def findings_from_repo_baseline(evidence: Mapping[str, Any]) -> list[dict[str, A
     return findings
 
 
-def enrich_site_result(result: MutableMapping[str, Any]) -> dict[str, Any]:
-    findings = findings_from_site_audit(result)
+def enrich_site_result(result: MutableMapping[str, Any], *, retest_target_exact: bool = True) -> dict[str, Any]:
+    findings = findings_from_site_audit(result, retest_target_exact=retest_target_exact)
     for item in result.get("findings") or []:
         if isinstance(item, Mapping) and "code" in item:
             evidence_path = item.get("evidence")

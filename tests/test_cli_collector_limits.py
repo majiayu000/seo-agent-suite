@@ -124,6 +124,24 @@ class CollectorLimitTests(unittest.TestCase):
                 self.assertEqual((replay_code, replay.get('execution')), (code, report.get('execution')))
                 self.assertIn(finding_id, {f['id'] for f in replay['findings']})
 
+    def test_redacted_url_does_not_offer_a_retest_for_a_different_target(self):
+        requested = URL.replace('://', '://fixture-user@')
+        for flags in ([], ['--max-http-attempts', '3', '--max-http-body-bytes', '256']):
+            with self.subTest(flags=flags), offline_site():
+                code, report = invoke(['site', requested, *flags, '--json'])
+                self.assertEqual((code, report['page']['status'], report['url']), (1, 'error', URL))
+                self.assertEqual(report['comparison']['provenance']['url_redaction'], 'applied')
+                self.assertNotIn('fixture-user', json.dumps(report))
+                failed = next(f for f in report['findings'] if f['id'] == 'site.fetch.failed')
+                self.assertNotIn('retest', failed['action'])
+                self.assertIn('original command', failed['action']['summary'])
+                # The displayed URL is usable, but its result cannot verify the failed input.
+                code, clean = invoke(['site', URL, *flags, '--json'])
+                self.assertEqual((code, clean['page']['status']), (0, 'ok'))
+                gap = next(f for f in clean['findings'] if f['id'] == 'site.meta.description.missing')
+                self.assertEqual(shlex.split(gap['action']['retest']),
+                                 ['seo-agent', 'site-meta', URL, *flags, '--json'])
+
     def test_incomplete_site_allowance_record_never_suggests_unbounded_retest(self):
         for execution in (None, {}, {'limits': {}}, {'limits': {'max_http_attempts': False}},
                           {'limits': {'max_http_attempts': -1}}, {'limits': {'max_http_body_bytes': '64'}},

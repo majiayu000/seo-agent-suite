@@ -157,7 +157,7 @@ def cmd_site_meta(args: argparse.Namespace) -> int:
     }
     result = module.audit(args.url, **audit_options)
     if "findings" not in result or "schema_version" not in result:
-        result = enrich_site_result(result)
+        result = enrich_site_result(result, retest_target_exact=args.url == result.get("url"))
     result["comparison"] = build_site_comparison_metadata(
         result, args.url, resolve_site_runtime_policy(module, audit_options=audit_options)
     )
