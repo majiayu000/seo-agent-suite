@@ -606,7 +606,9 @@ def parse_shipwise_discoverability(path: Path, max_input_bytes: int | None = Non
     try:
         # read_input_text normalizes CR/LF pairs and CR to LF. YAML 1.2
         # keeps NEL, line separator and paragraph separator inside the line.
-        lines = read_input_text(path, max_input_bytes).split("\n")
+        # A UTF-8 signature belongs to the stream, not to its first key.
+        # Strip it only after checking the full encoded input against the limit.
+        lines = read_input_text(path, max_input_bytes).removeprefix("\ufeff").split("\n")
     except OSError as exc:
         raise ValueError(f"cannot read project yaml: {exc}") from exc
 
