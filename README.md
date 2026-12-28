@@ -181,7 +181,8 @@ proof of deployment, indexing, ranking, or all SEO issues being fixed.
 Inputs are regular UTF-8 JSON files, at most 8 MiB each and 64 nested containers;
 duplicate keys and nonfinite numbers are rejected. Exit 0 means comparable
 regardless of severity, 1 means incomparable, and 2 means malformed/unreadable
-or over-budget input. No network, providers, history database, new MCP tool,
+or over-budget input. Exit 3 means the output could not be written to stdout;
+discard any partial result. No network, providers, history database, new MCP tool,
 or file writes. See [input, API and output details](references/offline-comparison.md).
 
 ### Optional MCP

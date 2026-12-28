@@ -176,6 +176,10 @@ def cmd_site_meta(args: argparse.Namespace) -> int:
     return 0 if page.get("status") == "ok" else 1
 
 
+class _ComparisonOutputError(Exception):
+    """A comparison was computed, but its result could not be delivered."""
+
+
 def cmd_compare(args: argparse.Namespace) -> int:
     """Read exactly two regular files; never invoke a collector or provider."""
     import hashlib
@@ -216,18 +220,25 @@ def cmd_compare(args: argparse.Namespace) -> int:
         for side, data in zip(("before", "after"), inputs):
             if len(data) <= MAX_INPUT_BYTES:
                 result["inputs"][side]["sha256"] = hashlib.sha256(data).hexdigest()
-    if args.json:
-        _print_json(result)
-    else:
-        print(f"comparison: {result['status']}")
-        print("Scope: five recorded raw-HTML presence checks; resources excluded.")
-        if result["counts"] is not None:
-            for key, count in result["counts"].items():
-                print(f"{key}: {count}")
-            print("Resolved means passed in this capture, not deployed or indexed.")
+    if sys.stdout is None or getattr(sys.stdout, "closed", False):
+        raise _ComparisonOutputError
+    # Buffered destinations may report their first error only on flush.
+    try:
+        if args.json:
+            _print_json(result)
         else:
-            for reason in result["reasons"]:
-                print(f"{reason['input']}: {reason['code']}")
+            print(f"comparison: {result['status']}")
+            print("Scope: five recorded raw-HTML presence checks; resources excluded.")
+            if result["counts"] is not None:
+                for key, count in result["counts"].items():
+                    print(f"{key}: {count}")
+                print("Resolved means passed in this capture, not deployed or indexed.")
+            else:
+                for reason in result["reasons"]:
+                    print(f"{reason['input']}: {reason['code']}")
+        sys.stdout.flush()
+    except OSError as exc:
+        raise _ComparisonOutputError from exc
     return EXIT_CODES[result["status"]]
 
 
@@ -333,7 +344,16 @@ def main(argv: Sequence[str] | None = None) -> int:
     if not getattr(args, "command", None):
         parser.print_help()
         return 2
-    return int(args.func(args))
+    try:
+        return int(args.func(args))
+    except _ComparisonOutputError:
+        # The console exit must not retry the failed buffered write at shutdown
+        # and replace exit 3 with 120. Embedded main([...]) keeps its stream.
+        if argv is None and sys.stdout is sys.__stdout__:
+            sys.stdout = None
+        if sys.stderr is not None:
+            print("seo-agent compare: could not write result to stdout", file=sys.stderr)
+        return 3
 
 
 if __name__ == "__main__":
