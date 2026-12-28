@@ -1,0 +1,19 @@
+[
+  {
+    "path": "scripts/site_meta_audit.py",
+    "before_sha256": "471432761c4fa0a62c12d6e55a9270b1da85af8d0a7075bb694dcf6f5434bbf9",
+    "after_sha256": "40d623371ebc058510f9eac8eb96ed26e02b16b84892aaecb0890368eee9ff3a",
+    "hunks": [
+      {
+        "before_start": 352,
+        "after_start": 352,
+        "before": [
+          "    parsed = urllib.parse.urlparse(base_url)\n"
+        ],
+        "after": [
+          "    parsed = urllib.parse.urlsplit(base_url)\n"
+        ]
+      }
+    ]
+  }
+]
