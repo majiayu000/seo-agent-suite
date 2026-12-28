@@ -28,6 +28,43 @@ class RepoRegressions(unittest.TestCase):
             code = repo.main()
         return code, json.loads(stream.getvalue()), run, site
 
+
+    def test_python_homepage_labels_select_only_declared_homepages(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "pyproject.toml").write_text(
+                '[project.urls]\n'
+                '"Home Page" = "https://site.example/docs/"\n'
+                '"HOME-PAGE" = "https://site.example/docs/"\n'
+                'Documentation = "https://docs.example/"\n'
+                'Repository = "https://source.example/"\n'
+                '"Home\\u00a0page" = "https://other.example/"\n',
+                encoding="utf-8",
+            )
+            code, payload, _, site = self.run_main(
+                root, "--homepage", "https://first.example/",
+                command=lambda *args, **kwargs: {"status": "unavailable"},
+            )
+        self.assertEqual(code, 0)
+        self.assertEqual(site.call_args_list, [
+            mock.call("https://first.example"), mock.call("https://site.example/docs/"),
+        ])
+        self.assertEqual(set(payload["site"]), {"https://first.example", "https://site.example/docs/"})
+
+    def test_invalid_python_homepage_retains_valid_sibling(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "pyproject.toml").write_text(
+                '[project.urls]\nHomepage = 42\n"Home_page" = "https://site.example/docs/"\n',
+                encoding="utf-8",
+            )
+            code, payload, _, site = self.run_main(
+                root, command=lambda *args, **kwargs: {"status": "unavailable"},
+            )
+        self.assertEqual(code, 1)
+        self.assertEqual(payload["errors"][0]["path"], "pyproject.toml")
+        site.assert_called_once_with("https://site.example/docs/")
+
     def test_homepage_query_preserved(self):
         self.assertEqual(repo.normalize_homepage('https://site.example/docs/?lang=zh#part'), 'https://site.example/docs/?lang=zh')
 
