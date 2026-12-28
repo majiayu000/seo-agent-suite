@@ -1,4 +1,4 @@
-"""A colon in a plain YAML key is not necessarily its mapping separator."""
+"""YAML key/value mapping separators must respect plain scalar syntax."""
 
 import json
 import os
@@ -13,7 +13,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class ShipwiseFieldSeparatorTests(unittest.TestCase):
-    def run_record(self, body):
+    def run_record(self, body, *options):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             (root / "README.md").write_text("# Fixture\n", encoding="utf-8")
@@ -22,7 +22,7 @@ class ShipwiseFieldSeparatorTests(unittest.TestCase):
             record.write_text("discoverability:\n" + body, encoding="utf-8")
             return subprocess.run(
                 [sys.executable, "-m", "seo_agent_suite", "repo-baseline", "--root", tmp,
-                 "--project-yaml", str(record), "--json"], cwd=root,
+                 "--project-yaml", str(record), "--json", *options], cwd=root,
                 env={**os.environ, "PYTHONPATH": str(ROOT / "src"), "PATH": ""},
                 capture_output=True, text=True, timeout=10,
             )
@@ -67,13 +67,45 @@ class ShipwiseFieldSeparatorTests(unittest.TestCase):
 
     def test_colon_inside_plain_key_is_preserved(self):
         result = self.run_record(
-            "  description:alt: alternate\n  description :\tDocs: guide\n"
+            "  description:alt: alternate\n  description :\t\"Docs: guide\"\n"
             "  social_image_set:\ttrue\n  keywords: # list: keyword evidence\n    - a:b\n"
         )
         self.assertEqual(result.returncode, 0, result.stderr)
         block = json.loads(result.stdout)["shipwise"]["discoverability"]
         self.assertEqual(block, {"description:alt": "alternate", "description": "Docs: guide",
                                  "social_image_set": True, "keywords": ["a:b"]})
+
+    def test_plain_scalar_cannot_contain_mapping_separator(self):
+        cases = ("Docs: guide", "Docs:\tguide", "Docs:", "Docs: # trailing comment",
+                 "!!str Docs: guide")
+        for value in cases:
+            for options in ((), ("--max-input-bytes", "512")):
+                with self.subTest(value=value, options=options):
+                    result = self.run_record("  description: " + value + "\n", *options)
+                    self.assertEqual(result.returncode, 2)
+                    self.assertEqual(result.stdout, "")
+                    self.assertIn("mapping separator", result.stderr)
+                    self.assertNotIn(value, result.stderr)
+
+    def test_real_scalar_text_keeps_colons(self):
+        cases = (('"Docs: guide"', "Docs: guide"), ("'Docs: guide'", "Docs: guide"),
+                 ("pkg:tool", "pkg:tool"), ("Docs:\u00a0guide", "Docs:\u00a0guide"),
+                 ("Docs # note: guide", "Docs"),
+                 ("https://example.invalid:8443/a", "https://example.invalid:8443/a"))
+        for value, expected in cases:
+            with self.subTest(value=value):
+                result = self.run_record("  description: " + value + "\n")
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(json.loads(result.stdout)["shipwise"]["discoverability"],
+                                 {"description": expected})
+
+    def test_sequence_mapping_is_still_structured_invalid_keyword_evidence(self):
+        result = self.run_record("  keywords:\n    - type: install\n")
+        self.assertEqual(result.returncode, 1, result.stderr)
+        report = json.loads(result.stdout)
+        check = report["shipwise"]["checks"]["keywords"]
+        self.assertEqual(check["evidence"], [None])
+        self.assertEqual(check["status"], "error")
 
 
 if __name__ == "__main__":
