@@ -139,7 +139,17 @@ def findings_from_site_audit(result: Mapping[str, Any], *, retest_target_exact: 
         ("has_sitemap_xml", "site.crawl.sitemap", "sitemap.xml", "medium", "crawl"),
     )
     for key, fid, label, severity, surface in check_specs:
-        present = bool(checks.get(key))
+        value = checks.get(key)
+        if surface == "meta" and type(value) is not bool:
+            path = f"/checks/{key}" if key in checks else "/checks"
+            findings.append(make_finding(
+                id=f"{fid}.unknown", title=f"Cannot determine {label} presence",
+                severity="info", confidence="hypothesis", surface=surface,
+                status="unknown", detail=f"checks.{key} is missing or is not a boolean.",
+                evidence=[{"kind": "json_pointer", "path": path}] if "checks" in result else [],
+            ))
+            continue
+        present = bool(value)
         truncated = result.get("capture", {}).get("body_truncated")
         if not present and surface == "meta" and (truncated or page.get("http_status") == 206):
             findings.append(make_finding(

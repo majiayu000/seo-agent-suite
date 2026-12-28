@@ -67,6 +67,38 @@ class ReportEnvelopeTests(unittest.TestCase):
         # legacy fields preserved
         self.assertEqual(enriched["checks"]["has_canonical"], True)
 
+    def test_raw_html_presence_requires_boolean_observations(self) -> None:
+        absent = object()
+        fields = {
+            "has_title": "site.meta.title", "has_meta_description": "site.meta.description",
+            "has_canonical": "site.meta.canonical", "has_og_title": "site.meta.og_title",
+            "has_json_ld": "site.meta.json_ld",
+        }
+        for key, fid in fields.items():
+            for value in (absent, None, 0, 1, "false", "true", False, True):
+                with self.subTest(key=key, value=value):
+                    checks = dict.fromkeys(fields, True)
+                    checks.update(has_robots_txt=True, has_sitemap_xml=True)
+                    if value is absent:
+                        del checks[key]
+                    else:
+                        checks[key] = value
+                    raw = {"url": "https://example.com/", "page": {"status": "ok", "http_status": 200},
+                           "capture": {"scope": "raw_html", "body_truncated": False}, "checks": checks}
+                    finding, = (f for f in enrich_site_result(raw)["findings"] if f["id"].startswith(fid + "."))
+                    if type(value) is bool:
+                        self.assertEqual(finding["id"], f"{fid}.{'present' if value else 'missing'}")
+                        self.assertEqual(finding["status"], "pass" if value else "fail")
+                        self.assertEqual(finding["confidence"], "confirmed")
+                        self.assertEqual("action" in finding, not value)
+                    else:
+                        self.assertEqual(finding["id"], f"{fid}.unknown")
+                        self.assertEqual(finding["status"], "unknown")
+                        self.assertEqual(finding["confidence"], "hypothesis")
+                        self.assertNotIn("action", finding)
+                        self.assertEqual(finding["evidence"], [{"kind": "json_pointer",
+                                         "path": "/checks" if value is absent else f"/checks/{key}"}])
+
     def test_resource_failures_remain_unknown_and_confirmed_absence_fails(self) -> None:
         from unittest.mock import patch
         site = load_script("site_meta_audit.py")
