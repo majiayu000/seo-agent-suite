@@ -395,9 +395,15 @@ Conflicting or missing versions leave `local_version` null and omit
 `version_matches`; the registry's observed version remains available.
 Workspace metadata is collected with
 `--locked --offline`; unavailable dependencies or metadata are reported rather
-than modifying the audited project's lockfile. Crate identity and published
-version come from the crates.io API, with local version differences kept
-separate from fetch success. npm responses must also identify the exact package.
+than modifying the audited project's lockfile. When the selected root has a Cargo
+manifest declaring inherited fields but no `[workspace]` table, the collector
+retains the raw inheritance declarations and reports unresolved fields as unknown.
+It does not discover an enclosing workspace outside the selected root, infer an
+inherited homepage, or automatically query crates.io when publish eligibility
+is inherited. Explicit `--crate` queries remain available.
+Crate identity and published version come from the crates.io API, with local
+version differences kept separate from fetch success. npm responses must also
+identify the exact package.
 Repository Git evidence is collected from the working directory selected by
 `--root`. Git and GitHub metadata probes ignore inherited checkout, object
 store and index selectors, and `gh repo view` ignores `GH_REPO` so a caller’s
