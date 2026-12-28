@@ -17,9 +17,22 @@ spec.loader.exec_module(repo)
 
 
 class TomlEvidenceTypes(unittest.TestCase):
-    def cli(self, root):
+    def cli(self, root, *, stub_site=False):
         # Missing external tools are a supported state; fixtures need no network.
-        return subprocess.run([sys.executable, str(SCRIPT), '--root', str(root), '--json'],
+        command = [sys.executable, str(SCRIPT)]
+        if stub_site:
+            # Keep the real CLI entry point and subprocess output, but do not
+            # crawl a homepage selected from the valid manifest fixture.
+            command = [
+                sys.executable, '-c',
+                'import runpy, sys; '
+                'main = runpy.run_path(sys.argv[1])["main"]; '
+                'main.__globals__["site_resource_checks"] = '
+                'lambda url: {"homepage": {"status": "ok"}}; '
+                'sys.argv = sys.argv[1:]; sys.exit(main())',
+                str(SCRIPT),
+            ]
+        return subprocess.run([*command, '--root', str(root), '--json'],
                               env={**os.environ, 'PATH': ''}, capture_output=True,
                               text=True, timeout=10)
 
@@ -79,13 +92,14 @@ class TomlEvidenceTypes(unittest.TestCase):
             root = Path(tmp)
             (root / 'Cargo.toml').write_text('[package]\nname="demo"\npublish=false\nversion={workspace=true}\nkeywords=["a","b"]\n[package.metadata]\ndate=2026-10-07\n')
             (root / 'pyproject.toml').write_text('[project]\nname="python-demo"\nkeywords=["x"]\n[project.urls]\nHomepage="https://example.com/"\n[tool.sample]\ndate=2026-10-07\n')
-            result = self.cli(root)
+            result = self.cli(root, stub_site=True)
             self.assertEqual(result.returncode, 0, result.stderr)
             payload = json.loads(result.stdout)
             self.assertEqual(payload['manifests']['cargo']['version'], {'workspace': True})
             self.assertEqual(payload['manifests']['cargo']['publish'], False)
             self.assertEqual(payload['manifests']['python']['urls'], {'Homepage': 'https://example.com/'})
             self.assertEqual(payload['errors'], [])
+            self.assertEqual(payload['site'], {'https://example.com': {'homepage': {'status': 'ok'}}})
 
 
 if __name__ == '__main__':
