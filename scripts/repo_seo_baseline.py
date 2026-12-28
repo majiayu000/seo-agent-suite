@@ -681,6 +681,10 @@ def parse_scalar(value: str, *, sequence_item: bool = False) -> object:
         return None
     if value.startswith(("[", "{")):
         return [] if value == "[]" else None
+    # YAML plain scalars cannot contain a mapping separator. Quoted text,
+    # comments, collection forms and sequence mappings were handled above.
+    if re.search(r":(?:[ \t]|$)", value):
+        raise ValueError("quote a discoverability value containing a YAML mapping separator")
     if tag is not None:
         return value
     if value in {"[]", ""}:
