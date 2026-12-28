@@ -10,6 +10,7 @@ import os
 import re
 import shutil
 import stat
+import string
 import subprocess
 import sys
 import urllib.parse
@@ -556,7 +557,16 @@ def collect_readmes(root: Path, max_input_bytes: int | None = None, *, candidate
 
 def infer_homepages(manifests: dict) -> list[str]:
     urls: list[str] = []
-    for item in [manifests.get("cargo"), *manifests.get("cargo_members", []), *manifests.get("npm", [])]:
+    candidates = [manifests.get("cargo"), *manifests.get("cargo_members", []), *manifests.get("npm", [])]
+    python = manifests.get("python")
+    if isinstance(python, dict) and isinstance(python.get("urls"), dict):
+        drop = str.maketrans("", "", string.punctuation + string.whitespace)
+        candidates.extend(
+            {"path": python["path"], "homepage": value}
+            for label, value in python["urls"].items()
+            if isinstance(label, str) and label.translate(drop).lower() == "homepage"
+        )
+    for item in candidates:
         if not isinstance(item, dict):
             continue
         value = item.get("homepage")
