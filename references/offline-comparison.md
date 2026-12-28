@@ -24,11 +24,13 @@ memory/security protection and not a change to any existing command's limits.
 - **0:** comparable, even if there are new or persistent failures
 - **1:** both inputs are parseable report objects, but the pair is incomparable
 - **2:** malformed, unreadable, non-regular, or over-budget input, or CLI misuse
+- **3:** the CLI could not write or flush its result to stdout (for example, a full
+  output destination or closed pipeline); any partial output must be discarded
 
 There is no severity threshold or implicit CI failure gate. `--json` produces
 one result object on stdout for admitted command invocations, including read
-and validation failures. Argument syntax errors retain argparse's stderr/exit-2
-behavior. Without `--json`, a short text summary uses the same exits.
+and validation failures, provided stdout is writable. Argument syntax errors
+retain argparse's stderr/exit-2 behavior. Without `--json`, a short text summary uses the same exits.
 
 ## Pure API and digest meaning
 
