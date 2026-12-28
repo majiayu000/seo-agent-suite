@@ -36,6 +36,35 @@ class ShipwiseFieldSeparatorTests(unittest.TestCase):
                 self.assertIn("unsupported discoverability line", result.stderr)
                 self.assertNotIn("social_image_set:true", result.stderr)
 
+    def test_non_ascii_spaces_are_scalar_content_not_comment_separators(self):
+        for gap in ("\u00a0", "\u202f", "\u3000"):
+            with self.subTest(gap=repr(gap)):
+                result = self.run_record(
+                    f"  social_image_set: true{gap}#pending\n"
+                    f"  description: Docs{gap}#guide \t# real comment\n"
+                    f"  keywords:\n    - {gap}#topic\n"
+                )
+                self.assertEqual(result.returncode, 1, result.stderr)
+                report = json.loads(result.stdout)
+                self.assertEqual(report["shipwise"]["discoverability"], {
+                    "social_image_set": f"true{gap}#pending",
+                    "description": f"Docs{gap}#guide",
+                    "keywords": [f"{gap}#topic"],
+                })
+                self.assertTrue(any(error.get("check") == "social_image_set"
+                                    for error in report["errors"]))
+
+    def test_space_and_tab_still_separate_comments(self):
+        for gap in (" ", "\t"):
+            with self.subTest(gap=repr(gap)):
+                result = self.run_record(
+                    f"  social_image_set: true{gap}# enabled\n"
+                    f'  description: "Docs #1"{gap}# comment\n'
+                )
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(json.loads(result.stdout)["shipwise"]["discoverability"],
+                                 {"social_image_set": True, "description": "Docs #1"})
+
     def test_colon_inside_plain_key_is_preserved(self):
         result = self.run_record(
             "  description:alt: alternate\n  description :\tDocs: guide\n"
