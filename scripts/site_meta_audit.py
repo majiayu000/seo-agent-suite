@@ -350,7 +350,7 @@ def link_evidence(parser: MetaParser, base_url: str, rel: str) -> list[dict]:
 
 
 def resource_candidates(base_url: str, filename: str) -> list[str]:
-    parsed = urllib.parse.urlparse(base_url)
+    parsed = urllib.parse.urlsplit(base_url)
     origin_relative = urllib.parse.urlunparse((parsed.scheme, parsed.netloc, "/" + filename, "", "", ""))
     if filename != "sitemap.xml":
         return [origin_relative]

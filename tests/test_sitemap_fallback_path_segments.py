@@ -1,4 +1,4 @@
-"""Offline regression: empty path segments name distinct sitemap resources."""
+"""Offline regression: empty segments and semicolon parameters name distinct sitemap resources."""
 import io
 import json
 import socket
@@ -27,8 +27,12 @@ class SitemapFallbackPathTests(unittest.TestCase):
     def test_distinct_paths_do_not_prove_presence_or_absence_for_each_other(self):
         site = load_script("site_meta_audit.py")
         for via in ("cli", "mcp"):
-            for page in ("/docs//guide.html", "/docs//"):
-                for available, expected in (("/docs//sitemap.xml", "pass"), ("/docs/sitemap.xml", "fail")):
+            for page, exact, stripped in (
+                    ("/docs//guide.html", "/docs//sitemap.xml", "/docs/sitemap.xml"),
+                    ("/docs//", "/docs//sitemap.xml", "/docs/sitemap.xml"),
+                    ("/docs;v=2", "/docs;v=2/sitemap.xml", "/docs/sitemap.xml"),
+                    ("/docs;v=2?lang=en", "/docs;v=2/sitemap.xml", "/docs/sitemap.xml")):
+                for available, expected in ((exact, "pass"), (stripped, "fail")):
                     seen = []
                     def fetch(url, **_options):
                         seen.append(url)
@@ -56,5 +60,5 @@ class SitemapFallbackPathTests(unittest.TestCase):
                         row, = [f for f in data["findings"] if f["id"].startswith("site.crawl.sitemap.")]
                         self.assertEqual(row["status"], expected)
                         self.assertTrue(data["checks"]["sitemap_discovery"]["complete"])
-                        self.assertIn(SITE + "/docs//sitemap.xml", seen)
-                        self.assertNotIn(SITE + "/docs/sitemap.xml", seen)
+                        self.assertIn(SITE + exact, seen)
+                        self.assertNotIn(SITE + stripped, seen)
