@@ -355,9 +355,9 @@ def resource_candidates(base_url: str, filename: str) -> list[str]:
     if filename != "sitemap.xml":
         return [origin_relative]
     project_relative = urllib.parse.urlunparse(
-        (parsed.scheme, parsed.netloc, parsed.path.rstrip("/") + "/" + filename, "", "", "")
+        (parsed.scheme, parsed.netloc, parsed.path.removesuffix("/") + "/" + filename, "", "", "")
     )
-    page_relative = urllib.parse.urljoin(base_url, filename)
+    page_relative = _join_html_path(base_url, filename)
     return list(dict.fromkeys([origin_relative, page_relative, project_relative]))
 
 

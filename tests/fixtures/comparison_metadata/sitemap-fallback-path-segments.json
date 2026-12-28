@@ -1,0 +1,29 @@
+[
+  {
+    "path": "scripts/site_meta_audit.py",
+    "before_sha256": "4c29aede9d7fe974dce8e6a4968987d2468a58243a69fc8ef1adf7dc13a51151",
+    "after_sha256": "471432761c4fa0a62c12d6e55a9270b1da85af8d0a7075bb694dcf6f5434bbf9",
+    "hunks": [
+      {
+        "before_start": 357,
+        "after_start": 357,
+        "before": [
+          "        (parsed.scheme, parsed.netloc, parsed.path.rstrip(\"/\") + \"/\" + filename, \"\", \"\", \"\")\n"
+        ],
+        "after": [
+          "        (parsed.scheme, parsed.netloc, parsed.path.removesuffix(\"/\") + \"/\" + filename, \"\", \"\", \"\")\n"
+        ]
+      },
+      {
+        "before_start": 359,
+        "after_start": 359,
+        "before": [
+          "    page_relative = urllib.parse.urljoin(base_url, filename)\n"
+        ],
+        "after": [
+          "    page_relative = _join_html_path(base_url, filename)\n"
+        ]
+      }
+    ]
+  }
+]
