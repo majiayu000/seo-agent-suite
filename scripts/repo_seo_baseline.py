@@ -1133,6 +1133,9 @@ def main() -> int:
     if args.project_yaml == "":
         parser.error("--project-yaml must be a nonempty path")
 
+    if any(not homepage.strip() for homepage in args.homepage):
+        parser.error("--homepage must be a nonempty http(s) URL")
+
     root = Path(args.root).resolve()
     if not root.is_dir():
         parser.error(f"--root must be an existing directory: {root}")
