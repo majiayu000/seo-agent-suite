@@ -11,7 +11,7 @@ Severity = str  # high|medium|low|info
 Confidence = str  # confirmed|likely|hypothesis
 FindingStatus = str  # fail|pass|skip|unknown|error
 
-_COMMUNITY_SKIP_KEYS = frozenset({"community_file_paths", "issue_template_candidates"})
+_COMMUNITY_SKIP_KEYS = frozenset({"community_file_paths", "community_file_errors", "issue_template_candidates"})
 
 
 def make_finding(
@@ -250,7 +250,9 @@ def findings_from_repo_baseline(evidence: Mapping[str, Any]) -> list[dict[str, A
         )
 
     readmes = evidence.get("readmes") or []
-    if isinstance(readmes, list) and not readmes:
+    community = evidence.get("community_files")
+    readme_unknown = isinstance(community, Mapping) and "readme" in community and community["readme"] is None
+    if isinstance(readmes, list) and not readmes and not readme_unknown:
         findings.append(
             make_finding(
                 id="repo.readme.missing",
@@ -264,7 +266,6 @@ def findings_from_repo_baseline(evidence: Mapping[str, Any]) -> list[dict[str, A
             )
         )
 
-    community = evidence.get("community_files")
     if isinstance(community, Mapping):
         for name, value in community.items():
             if name in _COMMUNITY_SKIP_KEYS:

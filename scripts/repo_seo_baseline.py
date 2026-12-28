@@ -462,19 +462,71 @@ _README_IMAGE_SUFFIXES = {
 }
 
 
+_LICENSE_NAMES = ("license", "license.md", "copying", "license.txt", "copying.md", "copying.txt")
+_COMMUNITY_NAMES = {
+    "contributing": {"contributing.md", "contributing"},
+    "code_of_conduct": {"code_of_conduct.md", "code_of_conduct"},
+    "security": {"security.md", "security"},
+    "support": {"support.md", "support"},
+}
+
+
+def _community_file_inventory(root: Path, *, readme_only: bool = False) -> tuple[dict, list[dict]]:
+    """Discover supported candidates, retaining uncertainty from failed scans."""
+    keys = ("readme",) if readme_only else ("readme", "license", *_COMMUNITY_NAMES)
+    paths = {key: [] for key in keys}
+    errors = []
+
+    def record_error(path: Path, affected: list[str]) -> None:
+        errors.append({"path": str(path.relative_to(root)), "checks": affected})
+
+    for directory in (root, root / ".github", root / "docs"):
+        eligible = [key for key in keys if key != "license" or directory == root]
+        try:
+            for path in directory.iterdir():
+                name = path.name.lower()
+                if name.startswith("readme") and path.suffix.lower() not in _README_IMAGE_SUFFIXES:
+                    key = "readme"
+                elif "license" in eligible and name in _LICENSE_NAMES:
+                    key = "license"
+                else:
+                    key = next((key for key in eligible if name in _COMMUNITY_NAMES.get(key, ())), None)
+                if key is None:
+                    continue
+                try:
+                    info = path.stat()
+                except (FileNotFoundError, NotADirectoryError):
+                    continue
+                except OSError:
+                    record_error(path, [key])
+                    continue
+                if stat.S_ISREG(info.st_mode):
+                    paths[key].append(str(path.relative_to(root)))
+        except (FileNotFoundError, NotADirectoryError):
+            continue
+        except OSError:
+            record_error(directory, eligible)
+    for key, names in paths.items():
+        if key == "license":
+            names.sort(key=lambda name: (_LICENSE_NAMES.index(name.lower()), name))
+        elif key == "readme":
+            names.sort(key=Path)
+        else:
+            names.sort()
+    errors.sort(key=lambda item: (item["path"], item["checks"]))
+    return paths, errors
+
+
 def readme_candidates(root: Path) -> list[Path]:
     """Discover README paths without opening or parsing their contents."""
-    return sorted(
-        path for directory in (root, root / ".github", root / "docs")
-        for path in directory.glob("*")
-        if path.name.lower().startswith("readme") and path.suffix.lower() not in _README_IMAGE_SUFFIXES
-        and path.is_file()
-    )
+    paths, _ = _community_file_inventory(root, readme_only=True)
+    return [root / name for name in paths["readme"]]
 
 
-def collect_readmes(root: Path, max_input_bytes: int | None = None) -> list[dict]:
+def collect_readmes(root: Path, max_input_bytes: int | None = None, *, candidates: list[str] | None = None) -> list[dict]:
     readmes = []
-    for path in readme_candidates(root):
+    paths = readme_candidates(root) if candidates is None else [root / name for name in candidates]
+    for path in paths:
         try:
             # Both read modes normalize CR and CRLF to LF. Other Unicode
             # separators remain part of the Markdown source line.
@@ -690,28 +742,9 @@ def check_item(ok: bool, evidence: object, reason: str = "", *, severity: str = 
 
 
 def collect_community_files(root: Path, max_input_bytes: int | None = None) -> dict:
-    directories = (root, root / ".github", root / "docs")
     issue_templates = root / ".github" / "ISSUE_TEMPLATE"
-    # Keep the historical order for legacy candidates, but report the spelling
-    # actually found on disk (including on case-insensitive filesystems).
-    license_names = ("license", "license.md", "copying", "license.txt", "copying.md", "copying.txt")
-    license_paths = sorted(
-        (path.name for path in root.glob("*") if path.name.lower() in license_names and path.is_file()),
-        key=lambda name: (license_names.index(name.lower()), name),
-    )
-    paths = {
-        "readme": [str(path.relative_to(root)) for path in readme_candidates(root)],
-        "license": license_paths,
-        **{key: sorted(
-            str(path.relative_to(root)) for directory in directories for path in directory.glob("*")
-            if path.is_file() and path.name.lower() in {name.lower() for name in names}
-        ) for key, names in {
-            "contributing": ["CONTRIBUTING.md", "CONTRIBUTING"],
-            "code_of_conduct": ["CODE_OF_CONDUCT.md", "CODE_OF_CONDUCT"],
-            "security": ["SECURITY.md", "SECURITY"],
-            "support": ["SUPPORT.md", "SUPPORT"],
-        }.items()},
-    }
+    paths, discovery_errors = _community_file_inventory(root)
+    unknown = {key for error in discovery_errors for key in error["checks"]}
     template_candidates = []
     template_errors = []
     try:
@@ -733,7 +766,8 @@ def collect_community_files(root: Path, max_input_bytes: int | None = None) -> d
         template_errors.append(str(issue_templates.relative_to(root)))
     template_candidates.sort()
     return {
-        **{key: bool(value) for key, value in paths.items()},
+        **{key: True if value else (None if key in unknown else False) for key, value in paths.items()},
+        **({"community_file_errors": discovery_errors} if discovery_errors else {}),
         "issue_templates": True if template_candidates else (None if template_errors else False),
         **({"issue_template_errors": sorted(set(template_errors))} if template_errors else {}),
         "community_file_paths": paths,
@@ -852,10 +886,17 @@ def evaluate_shipwise_project(root: Path, project_yaml: Path, max_input_bytes: i
         ),
     }
 
+    for name in ("readme", "license", "contributing", "code_of_conduct", "security"):
+        if community_files[name] is None:
+            checks[name].update(status="unknown", reason="Community-file discovery was incomplete.")
     if community_files["issue_templates"] is None:
         for name in ("issue_templates", "support_path"):
             if checks[name]["status"] != "ok":
                 checks[name].update(status="unknown", reason="Issue-template discovery was incomplete.")
+    if checks["support_path"]["status"] != "ok" and any(
+        community_files[name] is None for name in ("contributing", "support")
+    ):
+        checks["support_path"].update(status="unknown", reason="Support candidate discovery was incomplete.")
     checks.update(type_errors)
 
     return {
@@ -873,6 +914,10 @@ def evaluate_shipwise_project(root: Path, project_yaml: Path, max_input_bytes: i
 
 def collect_errors(evidence: dict, *, retest_homepages: set[str] | None = None) -> list[dict]:
     errors: list[dict] = []
+    for item in evidence.get("community_files", {}).get("community_file_errors", []):
+        errors.append({"surface": "community", "status": "error", **item,
+                       "reason_code": "community_file_discovery_error",
+                       "reason": "Could not fully inspect community-file candidates."})
     for path in evidence.get("community_files", {}).get("issue_template_errors", []):
         errors.append({"surface": "community", "status": "error", "path": path,
                        "reason_code": "issue_template_discovery_error",
@@ -1141,7 +1186,8 @@ def main() -> int:
             "repo_view": repo_view,
         },
         "manifests": manifests,
-        "readmes": collect_readmes(root, args.max_input_bytes),
+        "readmes": collect_readmes(root, args.max_input_bytes,
+                                    candidates=community_files.get("community_file_paths", {}).get("readme")),
         "registry": {
             "npm": {pkg: npm_registry_check(pkg, version, expected_repository, cwd=root) for pkg, version in npm_versions.items()},
             "crates": {crate: crate_registry_check(crate, next((item.get("version") for item in cargo_packages if item.get("name") == crate), None), expected_repository) for crate in crate_names},
