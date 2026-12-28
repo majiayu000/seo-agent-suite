@@ -294,6 +294,23 @@ def first_link(parser: MetaParser, rel: str) -> str | None:
 def _join_html_path(base_url: str, reference: str) -> str:
     """Resolve a metadata reference without folding empty HTTP path segments."""
     target = urllib.parse.urlsplit(reference)
+    if target.netloc and (target.scheme or urllib.parse.urlsplit(base_url).scheme) in {"http", "https"}:
+        parts = target.path.split("/")
+        if any(part in (".", "..") for part in parts):
+            segments = []
+            for part in parts[1:]:
+                if part == "..":
+                    if segments:
+                        segments.pop()
+                elif part != ".":
+                    segments.append(part)
+            if parts[-1] in (".", ".."):
+                segments.append("")
+            scheme = target.scheme or urllib.parse.urlsplit(base_url).scheme
+            root = urllib.parse.urlunsplit((scheme, target.netloc, "/" + "/".join(segments), "", ""))
+            before_fragment, fragment_mark, fragment = reference.partition("#")
+            _, query_mark, query = before_fragment.partition("?")
+            return root + query_mark + query + fragment_mark + fragment
     if target.path and not target.path.startswith("/") and not target.scheme and not target.netloc:
         base = urllib.parse.urlsplit(base_url)
         directory = base.path.rpartition("/")[0] + "/"

@@ -1,0 +1,33 @@
+[
+  {
+    "path": "scripts/site_meta_audit.py",
+    "before_sha256": "40d623371ebc058510f9eac8eb96ed26e02b16b84892aaecb0890368eee9ff3a",
+    "after_sha256": "8435d6fdaa9095402dfcf711882be737f3139b07086caa5522c5f36297c60f0a",
+    "hunks": [
+      {
+        "before_start": 296,
+        "after_start": 296,
+        "before": [],
+        "after": [
+          "    if target.netloc and (target.scheme or urllib.parse.urlsplit(base_url).scheme) in {\"http\", \"https\"}:\n",
+          "        parts = target.path.split(\"/\")\n",
+          "        if any(part in (\".\", \"..\") for part in parts):\n",
+          "            segments = []\n",
+          "            for part in parts[1:]:\n",
+          "                if part == \"..\":\n",
+          "                    if segments:\n",
+          "                        segments.pop()\n",
+          "                elif part != \".\":\n",
+          "                    segments.append(part)\n",
+          "            if parts[-1] in (\".\", \"..\"):\n",
+          "                segments.append(\"\")\n",
+          "            scheme = target.scheme or urllib.parse.urlsplit(base_url).scheme\n",
+          "            root = urllib.parse.urlunsplit((scheme, target.netloc, \"/\" + \"/\".join(segments), \"\", \"\"))\n",
+          "            before_fragment, fragment_mark, fragment = reference.partition(\"#\")\n",
+          "            _, query_mark, query = before_fragment.partition(\"?\")\n",
+          "            return root + query_mark + query + fragment_mark + fragment\n"
+        ]
+      }
+    ]
+  }
+]
