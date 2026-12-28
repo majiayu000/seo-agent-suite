@@ -90,6 +90,24 @@ class RobotsCommentEvidenceTests(unittest.TestCase):
                 self.assertEqual(data["checks"]["sitemap_discovery"]["declaration_count"], 1)
                 self.assertIn(MAP, seen)
 
+    def test_html_doctype_without_html_start_tag_is_unavailable(self):
+        # A fallback page may display sample rules; none are site declarations.
+        for doctype in ("<!doctype html>", "<!DoCtYpE\nHTML SYSTEM 'about:legacy-compat'>"):
+            with self.subTest(doctype=doctype):
+                report, seen = self.report(doctype + "<title>Not found</title><pre>\n" + RULES + "</pre>")
+                self.assertFalse(report["checks"]["has_robots_txt"])
+                self.assertTrue(all(row["allowed"] is None for row in report["assessment"]["crawl_access"].values()))
+                self.assertFalse(report["checks"]["sitemap_discovery"]["complete"])
+                self.assertEqual(report["checks"]["sitemap_discovery"]["declaration_count"], 0)
+                self.assertNotIn(MAP, seen)
+                self.assertIn("site.crawl.robots_txt.unknown", [row["id"] for row in report["findings"]])
+
+    def test_doctype_mention_in_a_robots_comment_is_not_a_document(self):
+        report, seen = self.report("# Example: <!DOCTYPE html>\n" + RULES)
+        self.assertTrue(report["checks"]["has_robots_txt"])
+        self.assertIs(report["assessment"]["crawl_access"]["Googlebot"]["allowed"], False)
+        self.assertIn(MAP, seen)
+
     def test_real_html_and_html_media_remain_unavailable(self):
         for robots, media in (("<HTML><body>gone</body></HTML>\n" + RULES, "text/plain"),
                               ("\ufeff<HTML>gone</HTML>\n" + RULES, "text/plain"),
