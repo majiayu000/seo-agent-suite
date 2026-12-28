@@ -206,6 +206,73 @@ class RepoRegressions(unittest.TestCase):
             with mock.patch.object(repo.public_http, 'fetch_public_url', return_value={'status': 'ok', 'body': '{"crate": {"id": "demo-other", "max_version": "1.0.0"}}'}):
                 self.assertEqual(repo.crate_registry_check('demo')['status'], 'error')
 
+    def test_member_only_inheritance_stays_unknown_without_widening_scope(self):
+        for limit in ((), ('--max-input-bytes', '1024')):
+            with self.subTest(limit=limit), tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                (root / 'Cargo.toml').write_text(
+                    '[package]\nname = "demo"\nversion.workspace = true\n'
+                    'homepage.workspace = true\npublish.workspace = true\n')
+                def command(args, **kwargs):
+                    self.assertNotEqual(args[0], 'cargo', 'Do not discover an enclosing workspace')
+                    return {'status': 'skipped'}
+                code, payload, _, site = self.run_main(root, *limit, command=command)
+                manifest = payload['manifests']['cargo']
+                self.assertEqual(code, 0)
+                self.assertEqual(payload['errors'], [])
+                for field in ('homepage', 'publish', 'version'):
+                    self.assertEqual(manifest[field], {'workspace': True})
+                self.assertEqual(manifest['workspace_inherited_fields'], ['homepage', 'publish', 'version'])
+                self.assertEqual(payload['registry']['crates'], {})
+                self.assertEqual(payload['site'], {})
+                site.assert_not_called()
+                finding = next(item for item in payload['findings']
+                               if item['id'] == 'repo.cargo.workspace_inheritance.unknown')
+                self.assertEqual(finding['status'], 'unknown')
+                self.assertEqual(finding['evidence'], [
+                    {'kind': 'json_pointer', 'path': '/manifests/cargo/workspace_inherited_fields'}])
+                self.assertNotIn('retest', finding['action'])
+
+    def test_member_only_inheritance_preserves_literal_homepage_and_explicit_crate(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / 'Cargo.toml').write_text(
+                '[package]\nname = "demo"\nversion = "1.0.0"\n'
+                'homepage = "https://site.example/docs"\npublish.workspace = true\n')
+            def command(args, **kwargs):
+                self.assertNotEqual(args[0], 'cargo')
+                return {'status': 'skipped'}
+            code, payload, _, site = self.run_main(root, command=command)
+            self.assertEqual(code, 0)
+            self.assertEqual(payload['registry']['crates'], {})
+            finding = next(item for item in payload['findings']
+                           if item['id'] == 'repo.cargo.workspace_inheritance.unknown')
+            self.assertEqual(finding['status'], 'unknown')
+            self.assertEqual(payload['manifests']['cargo']['workspace_inherited_fields'], ['publish'])
+            site.assert_called_once_with('https://site.example/docs')
+            code, payload, _, site = self.run_main(root, '--crate', 'demo', command=command)
+            self.assertEqual(code, 0)
+            self.assertEqual(payload['registry']['crates']['demo']['version_matches'], True)
+            site.assert_called_once_with('https://site.example/docs')
+
+    def test_only_exact_cargo_inheritance_marker_suppresses_invalid_homepage(self):
+        inputs = (
+            ('Cargo.toml', '[package]\nname = "demo"\npublish = false\nhomepage.workspace = 1\n'),
+            ('Cargo.toml', '[package]\nname = "demo"\npublish = false\nhomepage.workspace = false\n'),
+            ('Cargo.toml', '[package]\nname = "demo"\npublish = false\nhomepage = {workspace = true, extra = 1}\n'),
+            ('package.json', '{"private":true,"homepage":{"workspace":true}}'),
+        )
+        for filename, content in inputs:
+            with self.subTest(filename=filename, content=content), tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                (root / filename).write_text(content)
+                code, payload, _, site = self.run_main(root, command=lambda *args, **kw: {'status': 'skipped'})
+                self.assertEqual(code, 1)
+                self.assertTrue(any('homepage must be a string' in err['reason'] for err in payload['errors']))
+                self.assertFalse(any(item['id'] == 'repo.cargo.workspace_inheritance.unknown'
+                                     for item in payload['findings']))
+                site.assert_not_called()
+
     def test_workspace_without_members_resolves_root_inheritance(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -220,6 +287,7 @@ class RepoRegressions(unittest.TestCase):
                 manifests = repo.collect_manifests(root)
             self.assertEqual(manifests['cargo']['version'], '2.1.0')
             self.assertEqual(manifests['cargo']['homepage'], 'https://site.example')
+            self.assertNotIn('workspace_inherited_fields', manifests['cargo'])
             self.assertEqual(manifests['errors'], [])
 
     def test_empty_workspace_members_still_collects_implicit_members(self):

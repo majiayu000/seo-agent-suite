@@ -370,6 +370,20 @@ def collect_manifests(root: Path, max_input_bytes: int | None = None) -> dict:
             validate_toml_evidence(manifests["cargo"], "package", manifests["errors"])
 
     workspace = cargo_data.get("workspace") if cargo_data else None
+    if cargo_data is not None and "workspace" not in cargo_data:
+        # A selected member can inherit from a workspace outside --root.
+        # Do not ask Cargo to discover that other workspace. Keep the raw
+        # declarations and mark the unresolved fields rather than interpreting
+        # an inheritance table as a literal homepage or a registry setting.
+        cargo_manifest = manifests["cargo"]
+        inherited_fields = []
+        for field in ("version", "publish", "description", "homepage",
+                      "repository", "readme", "keywords", "categories"):
+            value = cargo_manifest.get(field)
+            if isinstance(value, dict) and len(value) == 1 and value.get("workspace") is True:
+                inherited_fields.append(field)
+        if inherited_fields:
+            cargo_manifest["workspace_inherited_fields"] = sorted(inherited_fields)
     if isinstance(workspace, dict) and (workspace.get("members") or cargo_data.get("package")):
         metadata = run_cmd(["cargo", "metadata", "--no-deps", "--format-version", "1", "--locked", "--offline"], cwd=root)
         manifests["cargo_members"] = []
@@ -569,6 +583,8 @@ def infer_homepages(manifests: dict) -> list[str]:
     for item in candidates:
         if not isinstance(item, dict):
             continue
+        if "homepage" in item.get("workspace_inherited_fields", []):
+            continue  # Raw workspace inheritance is not a literal homepage URL.
         value = item.get("homepage")
         try:
             homepage = normalize_homepage(value, strict=True)

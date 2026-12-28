@@ -302,6 +302,24 @@ def findings_from_repo_baseline(evidence: Mapping[str, Any]) -> list[dict[str, A
             evidence=[{"kind": "json_pointer", "path": f"/shipwise/checks/{name}"}],
         ))
 
+    manifests = evidence.get("manifests")
+    cargo = manifests.get("cargo") if isinstance(manifests, Mapping) else None
+    inherited = cargo.get("workspace_inherited_fields") if isinstance(cargo, Mapping) else None
+    if isinstance(inherited, list) and inherited:
+        findings.append(make_finding(
+            id="repo.cargo.workspace_inheritance.unknown",
+            title="Cargo workspace fields remain unresolved",
+            severity="medium",
+            confidence="confirmed",
+            surface="manifest",
+            status="unknown",
+            detail=("The selected Cargo.toml declares inherited workspace fields; the audit did not resolve "
+                    "an enclosing workspace. An inherited homepage is not a literal URL, and inherited "
+                    "publish eligibility or version cannot establish public registry evidence."),
+            evidence=[{"kind": "json_pointer", "path": "/manifests/cargo/workspace_inherited_fields"}],
+            action={"summary": "If auditing the whole workspace is intended, select its root and re-run the audit."},
+        ))
+
     for registry, packages in (evidence.get("registry") or {}).items():
         for name, package in packages.items():
             matches = package.get("repository_matches")
