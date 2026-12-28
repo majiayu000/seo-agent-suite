@@ -572,7 +572,12 @@ def sitemap_evidence(item: dict) -> dict:
 
 def robots_looks_like_html(body: str) -> bool:
     """Keep the bounded soft-404 check without mistaking robots comments for HTML."""
-    for line in robots_lines(body[:500]):
+    sample = body[:500]
+    # A conforming HTML document can omit its <html> start tag. Anchor the
+    # doctype at the document start, so examples in robots fields stay text.
+    if re.match(r"[ \t\n\f\r]*<!doctype[ \t\n\f\r]+html(?=[ \t\n\f\r>])", sample, re.I | re.ASCII):
+        return True
+    for line in robots_lines(sample):
         field, marker, _ = line.partition("#")
         # Strip full-line and field comments, not hashes embedded in HTML markup.
         if marker and (not field.strip() or re.match(r"^[ \t]*[A-Za-z_-]+[ \t]*:", field)):
