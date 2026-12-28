@@ -944,7 +944,7 @@ def npm_query_versions(manifests: list[dict], explicit_names: list[str]) -> dict
     for name, versions in public.items():
         candidates = versions or explicit_only.get(name, [])
         first = candidates[0] if candidates else None
-        result[name] = first if isinstance(first, str) and all(v == first for v in candidates) else None
+        result[name] = first if isinstance(first, str) and first.strip() and all(v == first for v in candidates) else None
     return result
 
 
@@ -957,7 +957,8 @@ def npm_registry_check(name: str, local_version: object = None, expected_reposit
     raw_metadata = result.pop("stdout", "")
     try:
         data = json.loads(raw_metadata, parse_float=finite_json_number, parse_constant=finite_json_number)
-        if not isinstance(data, dict) or data.get("name") != name or not isinstance(data.get("version"), str):
+        if (not isinstance(data, dict) or data.get("name") != name
+                or not isinstance(data.get("version"), str) or not data["version"].strip()):
             raise ValueError("npm response lacks exact package identity/version")
         repository = data.get("repository")
         result.update({"name": data["name"], "published_version": data["version"], "repository": repository,
