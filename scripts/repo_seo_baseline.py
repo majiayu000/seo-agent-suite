@@ -12,7 +12,7 @@ import shutil
 import subprocess
 import sys
 import urllib.parse
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from datetime import datetime, timezone
 from itertools import chain
 from pathlib import Path
@@ -275,11 +275,11 @@ def validate_toml_evidence(manifest: dict, table: str, errors: list[dict]) -> No
             manifest.update({"status": "error", "reason": reason})
 
 
-def npm_manifest_paths(root: Path) -> Iterator[Path]:
+def npm_manifest_paths(root: Path, *, onerror: Callable[[OSError], None] | None = None) -> Iterator[Path]:
     """Enumerate project candidates without descending into installed dependencies."""
     if root.name == "node_modules":
         return
-    for directory, children, files in os.walk(root):
+    for directory, children, files in os.walk(root, onerror=onerror):
         parent = Path(directory)
         children[:] = [name for name in children if name != "node_modules"]
         # A venv can be named anything or even share the project root. Only
@@ -301,7 +301,15 @@ def npm_manifest_paths(root: Path) -> Iterator[Path]:
 def collect_manifests(root: Path, max_input_bytes: int | None = None) -> dict:
     manifests: dict[str, object] = {"npm": [], "cargo": None, "python": None, "errors": []}
 
-    for path in sorted(npm_manifest_paths(root)):
+    def record_scan_error(exc: OSError) -> None:
+        directory = Path(exc.filename) if exc.filename is not None else root
+        manifests["errors"].append({
+            "status": "error", "path": str(directory.relative_to(root)),
+            "reason_code": "manifest_discovery_error",
+            "reason": "Cannot enumerate this directory for package.json candidates.",
+        })
+
+    for path in sorted(npm_manifest_paths(root, onerror=record_scan_error)):
         relative = path.relative_to(root)
         data, json_error = read_json(path, max_input_bytes)
         if json_error:
