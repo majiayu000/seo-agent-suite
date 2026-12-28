@@ -634,10 +634,10 @@ def resource_present(item: dict, filename: str, evidence: dict | None = None) ->
         return False, item.get("reason", "not HTTP 200")
     if encoded_resource(item):
         return False, "encoded response is not decompressed by this audit"
-    content_type = str(item.get("content_type") or "").lower()
+    media_type = str(item.get("content_type") or "").split(";", 1)[0].strip().lower()
     # Sitemap XML can contain comments or XHTML-prefixed child elements.
     # Let its parsed root identify the document, rather than arbitrary text.
-    if "text/html" in content_type or (filename != "sitemap.xml" and robots_looks_like_html(robots_text(item).strip())):
+    if media_type in {"text/html", "application/xhtml+xml"} or (filename != "sitemap.xml" and robots_looks_like_html(robots_text(item).strip())):
         return False, "looks like HTML, not a crawl resource"
     if filename == "sitemap.xml":
         evidence = evidence if evidence is not None else sitemap_evidence(item)
