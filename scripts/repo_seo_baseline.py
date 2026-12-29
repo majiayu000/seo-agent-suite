@@ -340,11 +340,12 @@ def collect_manifests(root: Path, max_input_bytes: int | None = None) -> dict:
         name_error = (
             registry_name_error(data["name"], "npm", str(relative)) if "name" in data else None
         )
+        private = data.get("private", False)
         manifest = {
             "path": str(relative),
             "name": data.get("name"),
             "version": data.get("version"),
-            "private": data.get("private") is True,
+            "private": private if type(private) is bool else None,
             "description": data.get("description"),
             "homepage": data.get("homepage"),
             "repository": data.get("repository"),
@@ -1067,7 +1068,7 @@ def npm_query_versions(manifests: list[dict], explicit_names: list[str]) -> dict
             continue
         config = item.get("publishConfig")
         registry = config.get("registry") if isinstance(config, dict) else None
-        if not item.get("private") and uses_public_npm_registry(registry):
+        if item.get("private", False) is False and uses_public_npm_registry(registry):
             public.setdefault(name, []).append(item.get("version"))
         elif name in explicit_names:
             explicit_only.setdefault(name, []).append(item.get("version"))

@@ -388,7 +388,9 @@ homepage probes or registry versions. Other project files beside an environment
 are still eligible, and an explicitly selected package root is audited directly.
 Automatic registry queries skip private npm packages and Cargo packages that
 cannot publish to crates.io, and do not query public npm for manifests targeting
-another registry. Explicit `--npm`/`--crate` queries remain available.
+another registry. A non-boolean npm `private` declaration is reported as null
+and does not trigger an automatic npm query. Explicit `--npm`/`--crate` queries
+remain available.
 For npm, the reported local version comes from manifests eligible for public
 npm. If none are eligible, an explicit query can use same-name local manifests.
 Conflicting or missing versions leave `local_version` null and omit
