@@ -80,7 +80,7 @@ class HtmlAttributePrecedenceTests(unittest.TestCase):
         current["capture"]["html_attribute_policy"] = "unsupported"
         self.assertTrue(validate_site_comparison_metadata(current))
 
-    def test_revision_two_schema_changes_only_method_and_ruleset_identity(self):
+    def test_revision_two_schema_changes_only_identity_and_pins_declared_inventory(self):
         base = ROOT / "references"
         old = json.loads((base / "comparison-metadata.schema.json").read_text())
         new = json.loads((base / "comparison-metadata-v2.schema.json").read_text())
@@ -88,6 +88,10 @@ class HtmlAttributePrecedenceTests(unittest.TestCase):
         self.assertEqual(new["properties"]["scope"]["properties"]["method"].pop("const"), "raw_html_lexical_presence_v2")
         old["properties"]["producer"]["properties"]["ruleset_version"].pop("const")
         old["properties"]["scope"]["properties"]["method"].pop("const")
+        declared = old["properties"]["scope"]["properties"]["rule_ids"]["const"]
+        self.assertEqual(new["properties"]["evaluations"].pop("allOf"), [{
+            "prefixItems": [{"properties": {"rule_id": {"const": rule_id}}} for rule_id in declared],
+        }])
         for schema in (old, new):
             del schema["title"]
         self.assertEqual(new, old)
