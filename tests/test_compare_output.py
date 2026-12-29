@@ -44,6 +44,20 @@ class CompareOutputTests(unittest.TestCase):
                     self.assertEqual(proc.returncode, 3, proc.stderr)
                     self.assertEqual(proc.stderr.strip(), DIAGNOSTIC)
 
+    def test_broken_shared_stdout_and_stderr_keep_output_failure_exit(self):
+        for flags in ([], ["-u"]):
+            for options in ([], ["--json"]):
+                with self.subTest(flags=flags, options=options):
+                    read_fd, write_fd = os.pipe()
+                    os.close(read_fd)
+                    with os.fdopen(write_fd, "wb", buffering=0) as destination:
+                        proc = subprocess.run(
+                            [sys.executable, *flags, "-m", "seo_agent_suite", "compare",
+                             str(self.path), str(self.path), *options], stdout=destination,
+                            stderr=subprocess.STDOUT, env=self.env, timeout=10,
+                        )
+                    self.assertEqual(proc.returncode, 3)
+
     def test_embedded_flush_failure_keeps_callers_stdout(self):
         class FlushFailure(io.StringIO):
             def flush(self):

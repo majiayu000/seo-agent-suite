@@ -352,7 +352,13 @@ def main(argv: Sequence[str] | None = None) -> int:
         if argv is None and sys.stdout is sys.__stdout__:
             sys.stdout = None
         if sys.stderr is not None:
-            print("seo-agent compare: could not write result to stdout", file=sys.stderr)
+            try:
+                print("seo-agent compare: could not write result to stdout", file=sys.stderr, flush=True)
+            except (OSError, ValueError):
+                # stdout and stderr may share the same closed pipe. A failed
+                # best-effort diagnostic must not change the comparison exit.
+                if argv is None and sys.stderr is sys.__stderr__:
+                    sys.stderr = None
         return 3
 
 
