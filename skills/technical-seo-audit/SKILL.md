@@ -13,8 +13,9 @@ Audit crawlability and page-level technical SEO. Prefer deterministic evidence b
 2. Run the local page audit first via CLI (preferred) or legacy script:
 
 ```bash
-seo-agent site-meta <url> --json
-# legacy: python3 scripts/site_meta_audit.py <url> --json
+# Set the URL you intend to audit, for example: AUDIT_URL='https://example.com/docs/'
+seo-agent site-meta "${AUDIT_URL:?Set AUDIT_URL to the public page URL first}" --json
+# legacy: python3 scripts/site_meta_audit.py "${AUDIT_URL:?Set AUDIT_URL to the public page URL first}" --json
 ```
 
 Read `findings[]` (Confirmed/Likely/Hypothesis via `confidence`) before drafting issues.
