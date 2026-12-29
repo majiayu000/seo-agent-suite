@@ -597,7 +597,9 @@ def sitemap_evidence(item: dict) -> dict:
                 evidence["loc_count"] += 1
                 try:
                     location = urllib.parse.urlsplit((element.text or "").strip())
-                    absolute = location.scheme in {"http", "https"} and bool(location.netloc)
+                    # A nonempty authority may still lack a host or contain an invalid port.
+                    _ = location.port  # urlsplit defers port syntax/range validation.
+                    absolute = location.scheme in {"http", "https"} and bool(location.hostname)
                 except ValueError:
                     absolute = False
                 if not absolute:
