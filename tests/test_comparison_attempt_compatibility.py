@@ -60,7 +60,7 @@ def composed_checkout():
         # Runtime recognition and the frozen whole-file checks remain unchanged.
         site = root / "scripts/site_meta_audit.py"
         fixture_dir = ROOT / "tests/fixtures/comparison_metadata"
-        for filename in ("sitemap-source-bytes-http.json", "html-meta-utf16.json", "html-byte-order-mark.json"):
+        for filename in ("html-duplicate-charset.json", "sitemap-source-bytes-http.json", "html-meta-utf16.json", "html-byte-order-mark.json"):
             entry, = json.loads((fixture_dir / filename).read_text())
             if hashlib.sha256((root / entry["path"]).read_bytes()).hexdigest() == entry["after_sha256"]:
                 apply_body_fixture(root, reverse=True, filename=filename)

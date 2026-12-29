@@ -188,22 +188,36 @@ class _HTMLCharsetParser(HTMLParser):
     def __init__(self):
         super().__init__()
         self.charset: str | None = None
+        self.legacy_charset: str | None = None
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
-        if tag != "meta" or self.charset is not None:
+        if tag != "meta" or (self.charset is not None and self.legacy_charset is not None):
             return
-        attributes = dict(attrs)
+        last = dict(attrs)
+        first = dict(reversed(attrs))
+        if self.charset is None:
+            self.charset = self._declared(first)
+        if self.legacy_charset is None:
+            self.legacy_charset = self._declared(last)
+
+    @staticmethod
+    def _declared(attributes: dict[str, str | None]) -> str | None:
         if attributes.get("charset"):
-            self.charset = charset_from_content_type(f"text/html; charset={attributes['charset']}")
-        elif (attributes.get("http-equiv") or "").lower() == "content-type":
-            self.charset = charset_from_content_type(attributes.get("content"))
+            return charset_from_content_type(f"text/html; charset={attributes['charset']}")
+        if (attributes.get("http-equiv") or "").lower() == "content-type":
+            return charset_from_content_type(attributes.get("content"))
+        return None
 
 
-def charset_from_html(body: bytes) -> str | None:
+def _html_charsets(body: bytes) -> tuple[str | None, str | None]:
     # Latin-1 preserves the ASCII markup while avoiding guesses about body text.
     parser = _HTMLCharsetParser()
     parser.feed(body.decode("latin-1"))
-    return parser.charset
+    return parser.charset, parser.legacy_charset
+
+
+def charset_from_html(body: bytes) -> str | None:
+    return _html_charsets(body)[0]
 
 
 def _read_success_body(response: http.client.HTTPResponse, max_body_bytes: int) -> bytes:
@@ -729,8 +743,11 @@ def fetch_public_url(
         bom_encoding = "utf-16"
     charset = bom_encoding or charset_from_content_type(content_type)
     meta_override = None
+    duplicate_changed = False
     if charset is None and (not content_type or media_type in {"text/html", "application/xhtml+xml"}):
-        charset = charset_from_html(body)
+        first, legacy = _html_charsets(body)
+        charset = first if media_type == "text/html" else legacy
+        duplicate_changed = media_type == "text/html" and first != legacy
         # HTML's byte prescan maps an in-document UTF-16 declaration to UTF-8.
         # An actual UTF-16 BOM or HTTP charset was already honored above.
         if media_type == "text/html" and charset and codecs.lookup(charset).name in {"utf-16", "utf-16-le", "utf-16-be"}:
@@ -748,6 +765,7 @@ def fetch_public_url(
         "content_encoding": result.get("content_encoding"),
         "body": decoded_body,
         **({"html_bom_encoding": bom_encoding} if bom_encoding else {}),
+        **({"html_duplicate_charset": True} if duplicate_changed else {}),
         **({"html_meta_encoding_override": meta_override} if meta_override else {}),
         "body_truncated": body_truncated,
         "collected_at": result["collected_at"],
