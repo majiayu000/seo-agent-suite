@@ -27,6 +27,32 @@ class ShipwiseFieldSeparatorTests(unittest.TestCase):
                 capture_output=True, text=True, timeout=10,
             )
 
+    def test_quoted_keys_use_same_type_and_item_checks_as_plain_names(self):
+        for key in ('"topics"', "'topics'", r'"to\u0070ics"'):
+            with self.subTest(key=key):
+                result = self.run_record(f"  {key}:\n    - NOT VALID\n")
+                self.assertEqual(result.returncode, 1, result.stderr)
+                report = json.loads(result.stdout)
+                self.assertEqual(report["shipwise"]["discoverability"], {"topics": ["NOT VALID"]})
+                self.assertEqual([e["check"] for e in report["errors"]], ["topics_format"])
+
+    def test_quoted_and_plain_keys_share_duplicate_identity(self):
+        result = self.run_record("  description: first\n  'description': second\n")
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("duplicate discoverability key at line 3", result.stderr)
+
+    def test_separators_and_quotes_in_member_names_are_data(self):
+        result = self.run_record("  'extra: # key': note\n  'own''er': value\n"
+                                 '  "social_image_set": true\n')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        block = json.loads(result.stdout)["shipwise"]["discoverability"]
+        self.assertEqual(block, {"extra: # key": "note", "own'er": "value", "social_image_set": True})
+
+    def test_malformed_quoted_key_is_rejected(self):
+        result = self.run_record('  "topics: value\n')
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("unsupported discoverability line", result.stderr)
+
     def test_unseparated_colon_does_not_certify_boolean(self):
         for suffix in ("", " # release: ready"):
             with self.subTest(suffix=suffix):
