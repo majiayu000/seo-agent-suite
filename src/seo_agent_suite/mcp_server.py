@@ -63,8 +63,12 @@ def build_server():
             json=True,
         )
         buf = io.StringIO()
-        with redirect_stdout(buf):
-            code = cmd_repo_baseline(args)
+        # JSON strings can contain NUL; operating-system paths cannot.
+        if "\x00" in root or (project_yaml is not None and "\x00" in project_yaml):
+            code = 2
+        else:
+            with redirect_stdout(buf):
+                code = cmd_repo_baseline(args)
         payload = buf.getvalue()
         if code == 2 and not payload.strip():
             # argparse diagnostics go to stderr; MCP clients need a JSON result.
