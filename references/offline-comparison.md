@@ -57,9 +57,10 @@ Both reports must have exactly the supported five sorted unique rule/page rows,
 resolvable same-report evidence and unique legacy finding links, exact usable
 requested/effective URL identity, verified configuration, complete collection,
 and complete pass/fail evaluations. Producer, target, contract and scope must
-match across the entire pair. URLs are compared exactly, including query order,
-fragments, spelling and redirects. Scope changes include body/time/redirect
-limits and request headers. An `execution` record identifies a run outside
+match across the entire pair. The requested URL and final effective URL are
+compared exactly, including spelling, query order and fragments. Intermediate
+redirect URLs and status codes are not comparison keys. Scope changes include
+body/time/redirect limits and request headers. An `execution` record identifies a run outside
 the supported default collection policy, even if no allowance was exhausted.
 A copied default comparison block cannot make that run comparable. This
 consistency check cannot detect a removed record or authenticate a capture.
@@ -67,7 +68,7 @@ Timestamp, prose, severity, and legacy SEO status are not identity keys or
 completeness gates.
 
 Missing/duplicate/unknown evaluations, skip, failed/truncated capture, unsupported
-versions, unknown configuration, changed inventory, target, redirect or scope
+versions, unknown configuration, changed inventory, requested or final URL, or scope
 make the **whole pair incomparable**: empty changes and null counts. Never
 compare an intersection or subtract legacy finding IDs. Legacy 1.0 reports
 without metadata and repository reports are unsupported; no repository identity
