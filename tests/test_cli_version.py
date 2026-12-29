@@ -44,6 +44,17 @@ class VersionFlagTests(unittest.TestCase):
             with self.subTest(argv=argv), patch("os.open", side_effect=AssertionError("file opened")):
                 self.assertEqual(self.invoke(argv), (0, expected, ""))
 
+    def test_module_entrypoint_only_dispatches_when_run_as_main(self):
+        import runpy
+
+        with patch.object(cli, "main", return_value=7) as dispatch:
+            runpy.run_module("seo_agent_suite.__main__")
+            dispatch.assert_not_called()
+            with self.assertRaises(SystemExit) as exit_result:
+                runpy.run_module("seo_agent_suite.__main__", run_name="__main__")
+            self.assertEqual(exit_result.exception.code, 7)
+            dispatch.assert_called_once_with()
+
     def test_version_uses_actual_sys_argv(self):
         with patch.object(sys, "argv", ["seo-agent", "--version", "compare"]):
             code, out, err = self.invoke(None)
