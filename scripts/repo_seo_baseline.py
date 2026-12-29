@@ -758,12 +758,22 @@ def parse_shipwise_discoverability(path: Path, max_input_bytes: int | None = Non
         # In a plain block key a colon is literal unless followed by
         # separation whitespace or end of line (e.g. "description:alt: text").
         # A colon in a trailing comment cannot introduce a field.
-        key_region = re.split(r"[ \t]#", line, maxsplit=1)[0]
-        separator = re.search(r":(?=[ \t]|$)", key_region)
-        if indentation != 2 or line[2:].startswith("\t") or separator is None:
+        if indentation != 2 or line[2:].startswith("\t"):
             raise ValueError(f"{path}: unsupported discoverability line")
-        key = line[2:separator.start()].rstrip(" \t")
-        raw_value = line[separator.end():]
+        member = line[2:]
+        if member.startswith(("'", '"')):
+            quoted = re.match(r'''("(?:[^"\\]|\\.)*"|'(?:[^']|'')*')[ \t]*:(?=[ \t]|$)''', member)
+            if not quoted:
+                raise ValueError(f"{path}: unsupported discoverability line")
+            key = parse_scalar(quoted.group(1))
+            raw_value = member[quoted.end():]
+        else:
+            key_region = re.split(r"[ \t]#", member, maxsplit=1)[0]
+            separator = re.search(r":(?=[ \t]|$)", key_region)
+            if separator is None:
+                raise ValueError(f"{path}: unsupported discoverability line")
+            key = member[:separator.start()].rstrip(" \t")
+            raw_value = member[separator.end():]
         if key in data:
             raise ValueError(f"{path}: duplicate discoverability key at line {line_number}")
         empty_header = not raw_value.strip(" \t") or raw_value.lstrip(" \t").startswith("#")
