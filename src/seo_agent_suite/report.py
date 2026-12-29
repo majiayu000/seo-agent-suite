@@ -140,13 +140,19 @@ def findings_from_site_audit(result: Mapping[str, Any], *, retest_target_exact: 
     )
     for key, fid, label, severity, surface in check_specs:
         value = checks.get(key)
-        if surface == "meta" and type(value) is not bool:
+        resource_key = {"has_robots_txt": "robots_txt", "has_sitemap_xml": "sitemap_xml"}.get(key)
+        if type(value) is not bool:
             path = f"/checks/{key}" if key in checks else "/checks"
+            pointers = [path] if "checks" in result else []
+            if resource_key and resource_key in checks:
+                pointers.append(f"/checks/{resource_key}")
+            if key == "has_sitemap_xml" and "sitemap_discovery" in checks:
+                pointers.append("/checks/sitemap_discovery")
             findings.append(make_finding(
                 id=f"{fid}.unknown", title=f"Cannot determine {label} presence",
                 severity="info", confidence="hypothesis", surface=surface,
-                status="unknown", detail=f"checks.{key} is missing or is not a boolean.",
-                evidence=[{"kind": "json_pointer", "path": path}] if "checks" in result else [],
+                status="unknown", detail=f"checks.{key} did not record a definite true or false observation.",
+                evidence=[{"kind": "json_pointer", "path": p} for p in pointers],
             ))
             continue
         present = bool(value)
@@ -165,7 +171,6 @@ def findings_from_site_audit(result: Mapping[str, Any], *, retest_target_exact: 
                 ],
             ))
             continue
-        resource_key = {"has_robots_txt": "robots_txt", "has_sitemap_xml": "sitemap_xml"}.get(key)
         resources = checks.get(resource_key) if resource_key else None
         discovery = checks.get("sitemap_discovery")
         if (key == "has_sitemap_xml" and not present and isinstance(discovery, Mapping)
