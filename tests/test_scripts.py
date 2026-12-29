@@ -6,6 +6,7 @@ from __future__ import annotations
 import importlib.util
 import io
 import json
+import os
 import subprocess
 import sys
 import tempfile
@@ -121,6 +122,8 @@ class RepoSeoBaselineTests(unittest.TestCase):
     def run_script(self, *args: str) -> subprocess.CompletedProcess[str]:
         return subprocess.run(
             [sys.executable, str(ROOT / "scripts" / "repo_seo_baseline.py"), *args],
+            # Keep local fixtures independent of optional tools on the caller's PATH.
+            env={**os.environ, "PATH": os.devnull},
             text=True,
             capture_output=True,
             check=False,
@@ -402,6 +405,8 @@ class RepoSeoBaselineTests(unittest.TestCase):
                 if module.tomllib:
                     self.assertEqual(payload["status"], "ok")
                     self.assertEqual(payload["errors"], [])
+                    self.assertEqual(payload["git"]["repo_view"]["status"], "skipped")
+                    self.assertEqual(payload["site"], {})
                     if "Cargo demo" in cargo:
                         self.assertEqual(payload["manifests"]["cargo"]["description"], "Cargo demo")
                         self.assertEqual(payload["manifests"]["python"]["name"], "python-demo")

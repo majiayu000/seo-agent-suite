@@ -66,6 +66,17 @@ class NpmVersionAttributionTests(unittest.TestCase):
                     "version": "2.0.0", "publishConfig": {"registry": registry},
                 })]), ({}, 0))
 
+    def test_malformed_private_declarations_are_not_publication_evidence(self):
+        for value in ("true", "false", 1, 0, [], {}, None):
+            with self.subTest(value=value):
+                ambiguous = [("package", {"version": "1.0.0", "private": value})]
+                self.assertEqual(self.audit(ambiguous), ({}, 0))
+                rows, calls = self.audit(ambiguous, "--npm", "demo")
+                self.assertEqual((calls, rows["demo"]["local_version"]), (1, "1.0.0"))
+                rows, calls = self.audit(ambiguous + [("public", {"version": "2.0.0", "private": False})])
+                self.assertEqual((calls, rows["demo"]["local_version"]), (1, "2.0.0"))
+                self.assertIs(rows["demo"]["version_matches"], True)
+
     def test_ineligible_versions_cannot_win_by_path_order(self):
         for hidden in ({"private": True}, {"publishConfig": {"registry": "https://other.invalid/"}}):
             for version, matches in (("2.0.0", True), ("3.0.0", False)):

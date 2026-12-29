@@ -153,6 +153,8 @@ def compare_reports(before: bytes, after: bytes) -> dict:
         if any(row["completion"] != "complete" or row["outcome"] not in ("pass", "fail")
                for row in metadata["evaluations"]):
             result["reasons"].append({"input": side, "code": "evaluations_not_complete"})
+        elif any(not row["evidence_refs"] for row in metadata["evaluations"]):
+            result["reasons"].append({"input": side, "code": "missing_evaluation_evidence"})
     if result["reasons"]:
         return result
 

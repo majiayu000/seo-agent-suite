@@ -1,0 +1,3 @@
+# Preserve the reviewed bytes of the historical comparison contract on every checkout.
+/references/comparison-metadata.schema.json text eol=lf
+/tests/fixtures/comparison_metadata/example-*.comparison.json text eol=lf

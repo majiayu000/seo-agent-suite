@@ -5,8 +5,10 @@ from __future__ import annotations
 import importlib.util
 import sys
 from pathlib import Path
+from threading import RLock
 
 _INSTALL_DIRS = {"site-packages", "dist-packages"}
+_COLLECTOR_LOAD_LOCK = RLock()
 
 
 def package_dir() -> Path:
@@ -25,20 +27,20 @@ def _is_installed_package(package: Path) -> bool:
 def suite_root() -> Path:
     """Return the repository / plugin root that contains skills/ and scripts/.
 
-    Standard installations report their own package parent. In a source
-    layout, look upward for scripts/repo_seo_baseline.py, then fall back to
-    the package parent (or repository root for src/seo_agent_suite).
+    Standard installations report their own package parent. In a
+    src layout, use that checkout even if its collector bundle is incomplete.
+    Other layouts may locate their suite root using the collector marker.
     """
     here = package_dir()
     # An installed package can live inside another checkout (e.g. its .venv).
     if _is_installed_package(here):
         return here.parent
+    if here.parent.name == "src":
+        return here.parent.parent
     for candidate in (here, *here.parents):
         marker = candidate / "scripts" / "repo_seo_baseline.py"
         if marker.is_file():
             return candidate
-    if here.parent.name == "src":
-        return here.parent.parent
     return here.parent
 
 
@@ -74,6 +76,12 @@ def load_script(name: str):
     so CLI, tests, and `import public_http` inside scripts share one module
     identity. Re-loading under a second name would break HTTP mocks.
     """
+    # Keep a second caller from returning the module while its body is running.
+    with _COLLECTOR_LOAD_LOCK:
+        return _load_script(name)
+
+
+def _load_script(name: str):
     ensure_scripts_on_path()
     path = scripts_dir() / name
     if not path.is_file():

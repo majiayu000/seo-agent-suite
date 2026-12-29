@@ -375,6 +375,17 @@
         ],
         "additionalProperties": false
       },
+      "allOf": [
+        {
+          "prefixItems": [
+            { "properties": { "rule_id": { "const": "site.meta.canonical" } } },
+            { "properties": { "rule_id": { "const": "site.meta.description" } } },
+            { "properties": { "rule_id": { "const": "site.meta.json_ld" } } },
+            { "properties": { "rule_id": { "const": "site.meta.og_title" } } },
+            { "properties": { "rule_id": { "const": "site.meta.title" } } }
+          ]
+        }
+      ],
       "minItems": 5,
       "maxItems": 5
     }

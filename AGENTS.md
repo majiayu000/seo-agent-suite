@@ -15,7 +15,7 @@ Rules:
 
 - Keep each skill focused. Do not collapse repo SEO, technical SEO, content/GEO, and provider selection into one giant skill.
 - Keep local dry-audits separate from paid or authenticated provider data.
-- Mark findings as `Confirmed`, `Likely`, or `Hypothesis` (and write them into `findings[].confidence` when emitting JSON).
+- Use `Confirmed`, `Likely`, or `Hypothesis` in written reports. In packaged CLI and MCP Report Envelopes, `findings[].confidence` uses `confirmed`, `likely`, or `hypothesis`. The legacy site script keeps title-case labels.
 - Do not store or print API keys, cookies, OAuth tokens, or Search Console credentials.
 - Do not claim indexing, ranking, search volume, backlinks, or AI share-of-voice without a current data source that actually measures it.
 

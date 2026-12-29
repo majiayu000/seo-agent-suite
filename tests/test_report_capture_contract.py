@@ -47,6 +47,18 @@ class ReportCaptureContractTests(unittest.TestCase):
                     self.assertNotIn("readmes", report)
                     self.assertNotIn("not-a-url", json.dumps(report))
 
+    def test_registered_repo_tool_rejects_nul_paths_before_collection(self):
+        with patch.object(mcp_server, "_require_mcp", return_value=FakeMCP):
+            tool = mcp_server.build_server().tools["repo_baseline"]
+        for args in ({"root": "bad\x00root"}, {"root": ".", "project_yaml": "bad\x00record"}):
+            with self.subTest(args=args), patch.object(cli, "cmd_repo_baseline") as collect:
+                report = json.loads(tool(**args))
+                collect.assert_not_called()
+                self.assertEqual(report["target"], {"kind": "repo", "id": args["root"]})
+                self.assertEqual((report["status"], report["exit_code"]), ("error", 2))
+                self.assertEqual(report["errors"][0]["reason_code"], "invalid_arguments")
+                self.assertEqual(report["findings"], [])
+
     def test_registered_repo_tool_keeps_collected_manifest_errors(self):
         with patch.object(mcp_server, "_require_mcp", return_value=FakeMCP):
             tool = mcp_server.build_server().tools["repo_baseline"]

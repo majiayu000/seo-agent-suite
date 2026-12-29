@@ -23,7 +23,7 @@ class CommunityCaseTests(unittest.TestCase):
                     self.assertTrue(result[key], key)
                     self.assertEqual(len(result["community_file_paths"][key]), 1)
                 self.assertEqual(result["community_file_paths"]["readme"],
-                                 [(folder / "readme.md").relative_to(root).as_posix()])
+                                 [str((folder / "readme.md").relative_to(root))])
                 self.assertEqual(repo.collect_readmes(root)[0]["first_heading"], "# Synthetic document")
 
     def test_directories_and_similar_unrecognized_filenames_remain_excluded(self):

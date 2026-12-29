@@ -29,6 +29,23 @@ class RepoRegressions(unittest.TestCase):
         return code, json.loads(stream.getvalue()), run, site
 
 
+    def test_python_urls_requires_table_of_strings(self):
+        cases = [
+            ('[project]\nurls = "https://site.example/docs/"\n', "project.urls must be a TOML table", []),
+            ('[project]\nurls = ["https://site.example/docs/"]\n', "project.urls must be a TOML table", []),
+            ('[project.urls]\nDocumentation = 42\nHomepage = "https://site.example/docs/"\n',
+             'project.urls["Documentation"] must be a string', ["https://site.example/docs/"]),
+        ]
+        for source, reason, sites in cases:
+            with self.subTest(reason=reason, source=source), tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                (root / "pyproject.toml").write_text(source, encoding="utf-8")
+                code, payload, _, site = self.run_main(root, command=lambda *a, **kw: {"status": "unavailable"})
+                self.assertEqual(code, 1)
+                self.assertEqual(payload["status"], "error")
+                self.assertEqual([(e["path"], e["reason"]) for e in payload["errors"]], [("pyproject.toml", reason)])
+                self.assertEqual(site.call_args_list, [mock.call(url) for url in sites])
+
     def test_python_homepage_labels_select_only_declared_homepages(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

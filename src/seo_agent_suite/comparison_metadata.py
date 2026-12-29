@@ -156,7 +156,7 @@ def build_site_comparison_metadata(result, requested_url, runtime_policy):
     if "execution" in result:
         verified = False
     # Earlier decoders can disagree on all five signals for these same bytes.
-    if {"html_bom_encoding", "html_meta_encoding_override"}.intersection(_mapping(result.get("page"))):
+    if {"html_bom_encoding", "html_meta_encoding_override", "html_duplicate_charset"}.intersection(_mapping(result.get("page"))):
         verified = False
     # Older stdlib tokenizers could promote apparent tags in a textarea to
     # genuine presence signals. Do not compare affected captures under v2.
