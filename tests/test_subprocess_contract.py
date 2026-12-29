@@ -52,7 +52,8 @@ class SubprocessContract(unittest.TestCase):
                 self.assertEqual(json.loads(json.dumps(result)), result)
 
     def test_valid_unicode_survives(self):
-        args = [sys.executable, '-c', 'import os; os.write(1, "中文 café 😀\\n".encode("utf-8")); os.write(2, "警告\\n".encode("utf-8"))']
+        args = [sys.executable, '-c', 'import os; os.write(1, %r); os.write(2, %r)' %
+                ('中文 café 😀\n'.encode('utf-8'), '警告\n'.encode('utf-8'))]
         self.assertEqual(repo.run_cmd(args), {
             'status': 'ok', 'returncode': 0, 'stdout': '中文 café 😀', 'stderr': '警告', 'command': args,
         })
