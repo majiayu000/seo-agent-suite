@@ -1,0 +1,21 @@
+[
+  {
+    "path": "scripts/site_meta_audit.py",
+    "before_sha256": "1587e59231eb1fe28f883875d76138196602138ead88f75df5f0711df7d21540",
+    "after_sha256": "62104094c6252f6569972a5cd4d0f2f74ceccc69f9ace275e943ec6549a79e71",
+    "hunks": [
+      {
+        "before_start": 599,
+        "after_start": 599,
+        "before": [
+          "                    absolute = location.scheme in {\"http\", \"https\"} and bool(location.netloc)\n"
+        ],
+        "after": [
+          "                    # A nonempty authority may still lack a host or contain an invalid port.\n",
+          "                    _ = location.port  # urlsplit defers port syntax/range validation.\n",
+          "                    absolute = location.scheme in {\"http\", \"https\"} and bool(location.hostname)\n"
+        ]
+      }
+    ]
+  }
+]
