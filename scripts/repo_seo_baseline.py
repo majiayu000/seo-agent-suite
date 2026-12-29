@@ -268,7 +268,7 @@ def registry_name_error(name: object, registry: str, path: str) -> dict | None:
 
 def validate_toml_evidence(manifest: dict, table: str, errors: list[dict]) -> None:
     """Reject unsupported exported values without discarding valid sibling fields."""
-    def validate_field(container: dict, field: str, location: str) -> None:
+    def validate_field(container: dict, field: str, location: str, *, expected: type | None = None) -> None:
         try:
             json.dumps(container[field], allow_nan=False)
         except (TypeError, ValueError, RecursionError) as exc:
@@ -277,19 +277,24 @@ def validate_toml_evidence(manifest: dict, table: str, errors: list[dict]) -> No
                 else "contains a non-finite number" if isinstance(exc, ValueError)
                 else "exceeds supported nesting limits"
             )
-            reason = f"{location} {detail}"
-            errors.append({"status": "error", "path": manifest["path"], "reason": reason})
-            container[field] = None
-            manifest.update({"status": "error", "reason": reason})
+        else:
+            if expected is None or container[field] is None or isinstance(container[field], expected):
+                return
+            detail = "must be a TOML table" if expected is dict else "must be a string"
+        reason = f"{location} {detail}"
+        errors.append({"status": "error", "path": manifest["path"], "reason": reason})
+        container[field] = None
+        manifest.update({"status": "error", "reason": reason})
 
     for field, value in list(manifest.items()):
         if table == "project" and field == "urls" and isinstance(value, dict):
             # URL labels are independent declarations. An unexportable sibling
             # cannot invalidate an otherwise usable Homepage.
             for label in value:
-                validate_field(value, label, f"{table}.urls[{json.dumps(label)}]")
+                validate_field(value, label, f"{table}.urls[{json.dumps(label)}]", expected=str)
         else:
-            validate_field(manifest, field, f"{table}.{field}")
+            validate_field(manifest, field, f"{table}.{field}",
+                           expected=dict if table == "project" and field == "urls" else None)
 
 
 def npm_manifest_paths(root: Path, *, onerror: Callable[[OSError], None] | None = None) -> Iterator[Path]:
