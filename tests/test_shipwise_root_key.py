@@ -39,6 +39,28 @@ class ShipwiseRootKeyTests(unittest.TestCase):
                     self.assertIn(f"duplicate top-level discoverability key at line {line}", result.stderr)
                     self.assertNotIn("INVALID TOPIC", result.stderr)
 
+    def test_quoted_root_and_equivalent_escaped_key(self):
+        for key in ("'discoverability'", '"discoverability"', r'"disco\u0076erability"'):
+            with self.subTest(key=key):
+                result = self.run_record(f'{key} : # selected\n  description: current\n'
+                                         '"discoverability:alt":\n  description: unrelated\n')
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(json.loads(result.stdout)["shipwise"]["discoverability"],
+                                 {"description": "current"})
+
+    def test_equivalent_root_spellings_reject_conflicting_records(self):
+        cases = (("discoverability", '"discoverability"'),
+                 ("'discoverability'", "discoverability"),
+                 (r'"disco\u0076erability"', "'discoverability'"))
+        for first, second in cases:
+            for options in ((), ("--max-input-bytes", "512")):
+                with self.subTest(first=first, second=second, options=options):
+                    text = f"{first}:\n  social_image_set: true\n{second}: {{}}\n"
+                    result = self.run_record(text, *options)
+                    self.assertEqual(result.returncode, 2, result.stdout)
+                    self.assertEqual(result.stdout, "")
+                    self.assertIn("duplicate top-level discoverability key at line 3", result.stderr)
+
     def test_unicode_separators_in_comments_cannot_create_declarations(self):
         for char in ("\u0085", "\u2028", "\u2029"):
             text = ("discoverability:\n  description: Docs\n"
