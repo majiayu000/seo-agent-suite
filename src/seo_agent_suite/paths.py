@@ -6,20 +6,33 @@ import importlib.util
 import sys
 from pathlib import Path
 
+_INSTALL_DIRS = {"site-packages", "dist-packages"}
+
 
 def package_dir() -> Path:
     return Path(__file__).resolve().parent
 
 
+def _is_installed_package(package: Path) -> bool:
+    parent = package.parent
+    # pip --target installs the same wheel metadata into a user-named directory.
+    return parent.name in _INSTALL_DIRS or any(
+        (entry / "METADATA").is_file()
+        for entry in parent.glob("seo_agent_suite-*.dist-info")
+    )
+
+
 def suite_root() -> Path:
     """Return the repository / plugin root that contains skills/ and scripts/.
 
-    Resolution order:
-    1. Walk up from this package looking for scripts/repo_seo_baseline.py
-       (editable install or source checkout).
-    2. Fall back to parents of the package (src/seo_agent_suite → repo root).
+    Standard installations report their own package parent. In a source
+    layout, look upward for scripts/repo_seo_baseline.py, then fall back to
+    the package parent (or repository root for src/seo_agent_suite).
     """
     here = package_dir()
+    # An installed package can live inside another checkout (e.g. its .venv).
+    if _is_installed_package(here):
+        return here.parent
     for candidate in (here, *here.parents):
         marker = candidate / "scripts" / "repo_seo_baseline.py"
         if marker.is_file():
@@ -35,7 +48,8 @@ def scripts_dir() -> Path:
         return Path(next(iter(spec.submodule_search_locations)))
     root = suite_root()
     path = root / "scripts"
-    if not path.is_dir():
+    # A top-level scripts package in site-packages is not our collector bundle.
+    if _is_installed_package(package_dir()) or not path.is_dir():
         raise FileNotFoundError(
             f"SEO Agent Suite scripts/ not found under {root}. "
             "Run from a source checkout or install the package editable "
