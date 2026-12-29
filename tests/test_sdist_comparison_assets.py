@@ -17,6 +17,11 @@ class ComparisonSdistTests(unittest.TestCase):
         inputs.extend(ROOT / "references" / name for name in (
             "comparison-metadata.schema.json", "comparison-metadata-v2.schema.json"))
         self.assertGreater(len(inputs), 2)
+        # The sdist also ships tests/test_structure.py; retain its inputs.
+        skills = sorted((ROOT / "skills").glob("*/SKILL.md"))
+        self.assertEqual(len(skills), 4)
+        inputs.extend(skills)
+        inputs.append(ROOT / ".codex-plugin/plugin.json")
         with tempfile.TemporaryDirectory() as tmp:
             checkout, output = Path(tmp) / "source", Path(tmp) / "dist"
             shutil.copytree(ROOT, checkout, ignore=shutil.ignore_patterns(
