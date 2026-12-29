@@ -1,6 +1,6 @@
 # Site comparison metadata v1
 
-This is a bounded P05 prerequisite for a future P06 comparator. The standalone
+This contract supplies the metadata used by the [offline comparator](offline-comparison.md). The standalone
 legacy script and repository collector do not emit it. Only a new package
 CLI/MCP site invocation attaches it after the existing enrichment step. Existing
 findings, IDs, status, exits and MCP inventory remain unchanged.
@@ -49,12 +49,16 @@ checks code against that source, then reads bound defaults. This is conservative
 method recognition, not an attestation or a security mechanism.
 
 Collection completion is independent of legacy SEO status:
-- complete: successful integer 2xx, supported unencoded HTML, raw_html scope,
+- complete: successful integer 2xx other than 204, 205 or 206, supported unencoded HTML, raw_html scope,
   rendered exactly false, agreeing false boolean truncation flags in page and
   capture, five actual boolean checks, exact identity, verified configuration
 - HTTP 204/205: no representation was supplied, even with an HTML media type;
   all five rows remain unknown. Older reports claiming a complete capture on
   these statuses cannot be used to infer new or resolved findings.
+- HTTP 206: the response contains only a partial representation. Even if the
+  fragment fits the sample limit, the comparison block has unknown collection
+  and five unknown outcomes. Primary findings may still record observed tags.
+  Comparing this report produces no new, persistent or resolved counts.
 - incomplete: failed fetch or observed truncation (unverified configuration
   takes precedence and yields unknown)
 - unknown: malformed/missing capture or checks, unknown media, unsupported
@@ -68,7 +72,7 @@ unknown. Skip never means collection failure. Resources are always excluded,
 coverage unknown, reason not_assessed_by_this_contract. Page-only completeness
 can coexist with robots/sitemap failures or capped discovery.
 
-## Semantic validation and future consumption
+## Semantic validation and offline comparison
 
 The [revision 1 schema](comparison-metadata.schema.json) and [revision 2 schema](comparison-metadata-v2.schema.json) describe only the comparison block; the legacy envelope remains open. Schema validation cannot establish semantic consistency.
 The dependency-free validator checks closed block fields and strict types,
@@ -78,11 +82,10 @@ rules, resolvable RFC6901 pointers and uniquely resolving legacy links. Empty
 legacy links are allowed. It neither rewrites old reports nor verifies historical
 honesty. Supply original URL and runtime policy when checking production inputs.
 
-Future comparison must first pass the pair-wide gate: supported equal producer,
+The offline comparator requires the pair-wide gate: supported equal producer,
 tool, contract, ruleset, scope and exact target tuple; five unique complete rows;
 complete collection on both sides; valid pointers/links. Only then pass→fail is
 new, fail→fail persistent, fail→pass resolved, and pass→pass unchanged. Unknown,
 skip, missing metadata, changed versions/scope, failed/truncated capture, and
 unsupported repository identity make the whole pair incomparable. Do not match
-only intersecting rows or subtract legacy finding IDs. No comparator is shipped
-in this change.
+only intersecting rows or subtract legacy finding IDs.
