@@ -455,7 +455,8 @@ class ComparisonContractTests(unittest.TestCase):
             tmp = Path(tmp)
             checkout = tmp / "source"
             shutil.copytree(ROOT, checkout, ignore=shutil.ignore_patterns(
-                ".git", "__pycache__", "*.pyc", "build", "dist", "*.egg-info"))
+                ".git", ".venv", "venv", "node_modules", "__pycache__", "*.pyc",
+                "build", "dist", "*.egg-info"))
             wheels = tmp / "wheels"
             wheels.mkdir()
             build = subprocess.run([sys.executable, "-c",
