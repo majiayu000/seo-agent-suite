@@ -98,6 +98,10 @@ For a newly collected packaged site report, retain its additive `comparison`
 block alongside legacy findings. Label its scope as five raw-HTML lexical
 presence checks, not all SEO issues. Record exact requested/effective URLs,
 known/unknown collection policy, and collection completion separately from SEO
-status. Resources are excluded with unknown coverage. Old or repository
-reports are incomparable; do not retrofit metadata or infer repo identity from
-its directory. See [comparison metadata v1](comparison-metadata.md).
+status. Resources are excluded with unknown coverage.
+
+Keep the collection dates for context. Age alone does not make a pair
+incomparable: complete site reports with matching supported ruleset revisions
+(v1 with v1, or v2 with v2) can pass the [offline comparison gates](offline-comparison.md).
+Reports without comparison metadata, mixed revisions and repository reports
+are incomparable. Do not retrofit metadata or infer repo identity from a path.
