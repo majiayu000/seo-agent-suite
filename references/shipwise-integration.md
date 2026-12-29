@@ -58,9 +58,10 @@ unknown outcomes verified. No additional project schema is required.
 When a Shipwise project record exists, pass it to the baseline collector:
 
 ```bash
+# Set AUDIT_ROOT and PROJECT_YAML to the repository and Shipwise record to check.
 python3 scripts/repo_seo_baseline.py \
-  --root /absolute/path/to/target-repo \
-  --project-yaml /absolute/path/to/shipwise/projects/<project>/project.yaml \
+  --root="${AUDIT_ROOT:?Set AUDIT_ROOT to the repository path}" \
+  --project-yaml="${PROJECT_YAML:?Set PROJECT_YAML to the project.yaml path}" \
   --json
 ```
 
