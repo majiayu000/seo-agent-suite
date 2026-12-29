@@ -357,6 +357,9 @@ def link_evidence(parser: MetaParser, base_url: str, rel: str) -> list[dict]:
                 # ASCII whitespace at its edges. A blank link supplies no target.
                 html_space = " \t\n\f\r"
                 base = resolve_html_link(base_url, (parser.base_href or "").strip(html_space))
+                # HTML freezes either of these base schemes to the document fallback URL.
+                if urllib.parse.urlsplit(base).scheme in {"data", "javascript"}:
+                    base = base_url
                 target = href.strip(html_space)
                 evidence["resolved_url"] = redact_url(resolve_html_link(base, target)) if target else None
             except ValueError:

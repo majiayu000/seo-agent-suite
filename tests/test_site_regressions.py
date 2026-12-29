@@ -51,6 +51,18 @@ class SiteRegressionTests(unittest.TestCase):
                 self.assertEqual(self.run_cli(result)[0], 0)
                 self.assertEqual(self.run_cli(result, "--fail-on", "warning")[0], 1)
 
+    def test_ignored_base_scheme_uses_document_url_for_metadata_links(self):
+        for href in ("data:text/plain,placeholder", "JaVaScRiPt:void(0)"):
+            with self.subTest(href=href):
+                result = self.audit_html(
+                    f'<head><base href="{href}"><link rel="canonical" href="page">'
+                    '<link rel="alternate" hreflang="fr" href="fr"></head>'
+                )
+                self.assertEqual(result["assessment"]["canonical"]["status"], "self")
+                self.assertEqual(result["canonicals"][0]["resolved_url"], "https://example.com/docs/page")
+                self.assertEqual(result["hreflang"][0]["resolved_url"], "https://example.com/docs/fr")
+                self.assertNotIn("canonical_invalid", {item["code"] for item in result["findings"]})
+
     def test_non_html_response_still_assesses_header_noindex(self):
         url = "https://example.com/docs/page"
         page = self.response(url, "%PDF", content_type="application/pdf", x_robots_tag=["noindex"])
