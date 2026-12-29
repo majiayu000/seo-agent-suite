@@ -55,6 +55,20 @@ class SitemapEntryLocationTests(unittest.TestCase):
                 self.assertTrue(result["present"])
                 self.assertTrue(result["sitemap_evidence"]["well_formed"])
 
+    def test_sitemap_locations_need_a_host_and_parseable_port(self):
+        locations = ["https://:443/path", "http://@/path", "https://example.invalid:oops/path",
+                     "https://example.invalid:65536/path", "/relative", "https://example.invalid:8443/path",
+                     "http://[2001:db8::1]/path", "https://example.invalid/path"]
+        for root, entry in (("urlset", "url"), ("sitemapindex", "sitemap")):
+            with self.subTest(root=root):
+                xml = (f'<{root} xmlns="{NS}">' + ''.join(
+                    f'<{entry}><loc>{loc}</loc></{entry}>' for loc in locations) + f'</{root}>')
+                item = self.observe(xml)
+                ev = item["sitemap_evidence"]
+                self.assertTrue(item["present"])
+                self.assertTrue(ev["well_formed"])
+                self.assertEqual((ev["loc_count"], ev["non_absolute_loc_count"]), (8, 5))
+
     def test_valid_image_sitemap_reports_one_page_location(self):
         xml = (f'<urlset xmlns="{NS}" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">'
                '<url><loc>https://example.invalid/gallery</loc>'
