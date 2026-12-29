@@ -14,12 +14,41 @@ from seo_agent_suite import cli, mcp_server, paths
 
 
 class InstalledCollectorOwnershipTests(unittest.TestCase):
+    def test_nested_source_checkout_does_not_borrow_outer_collectors(self):
+        outer = Path("/project")
+        inner = outer / "worktrees" / "topic"
+        names = ("repo_seo_baseline.py", "site_meta_audit.py", "public_http.py")
+        for own in ((), names[1:], names):
+            dirs = {outer / "scripts"}
+            if own:
+                dirs.add(inner / "scripts")
+            files = {outer / "scripts" / n for n in names} | {inner / "scripts" / n for n in own}
+            with (self.subTest(own=own),
+                  patch.object(paths, "package_dir", return_value=inner / "src" / "seo_agent_suite"),
+                  patch.object(paths.importlib.util, "find_spec", return_value=None),
+                  patch.object(Path, "glob", return_value=[]),
+                  patch.object(Path, "is_file", lambda p: p in files),
+                  patch.object(Path, "is_dir", lambda p: p in dirs),
+                  patch.object(mcp_server, "_require_mcp", side_effect=ImportError),
+                  redirect_stdout(io.StringIO()) as stdout):
+                code = cli.main(["doctor"])
+                report = json.loads(stdout.getvalue())
+                doctor = report["doctor"]
+                self.assertEqual(code, 0 if own == names else 1)
+                self.assertEqual(doctor["suite_root"], str(inner))
+                self.assertEqual(doctor["scripts_dir"], str(inner / "scripts") if own else None)
+                self.assertEqual(tuple(doctor[k] for k in
+                                       ("has_repo_script", "has_site_script", "has_public_http")),
+                                 tuple(n in own for n in names))
+
     def test_nested_install_and_checkout(self):
         checkout = Path("/project")
         outer = checkout / "scripts"
         names = ("repo_seo_baseline.py", "site_meta_audit.py", "public_http.py")
-        for layout in ("site-packages", "dist-packages"):
-            lib = checkout / ".venv" / "lib" / "python3" / layout
+        for lib in (checkout / ".venv/lib/python3/site-packages",
+                    checkout / ".venv/lib/python3/dist-packages", checkout / "vendor"):
+            # pip --target writes regular wheel metadata under an arbitrary name.
+            metadata = lib / "seo_agent_suite-0.2.0.dist-info"
             installed = lib / "seo_agent_suite"
             bundled = installed / "collectors"
             for case, package, visible, bundle, expected in (
@@ -28,12 +57,14 @@ class InstalledCollectorOwnershipTests(unittest.TestCase):
                 ("installed", installed, (outer, bundled), bundled, bundled),
                 ("source", checkout / "src" / "seo_agent_suite", (outer,), None, outer),
             ):
-                files = {d / n for d in visible for n in names}
+                files = {d / n for d in visible for n in names} | {metadata / "METADATA"}
                 spec = SimpleNamespace(submodule_search_locations=[str(bundle)]) if bundle else None
-                with (self.subTest(layout=layout, case=case),
+                with (self.subTest(layout=lib.name, case=case),
                       patch.object(mcp_server, "_require_mcp", side_effect=ImportError),
                       patch.object(paths, "package_dir", return_value=package),
                       patch.object(paths.importlib.util, "find_spec", return_value=spec),
+                      patch.object(Path, "glob", lambda p, pattern: [metadata]
+                                   if p == lib and pattern == "seo_agent_suite-*.dist-info" else []),
                       patch.object(Path, "is_file", lambda p: p in files),
                       patch.object(Path, "is_dir", lambda p: p in visible),
                       redirect_stdout(io.StringIO()) as stdout):

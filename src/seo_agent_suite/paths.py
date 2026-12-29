@@ -13,23 +13,32 @@ def package_dir() -> Path:
     return Path(__file__).resolve().parent
 
 
+def _is_installed_package(package: Path) -> bool:
+    parent = package.parent
+    # pip --target installs the same wheel metadata into a user-named directory.
+    return parent.name in _INSTALL_DIRS or any(
+        (entry / "METADATA").is_file()
+        for entry in parent.glob("seo_agent_suite-*.dist-info")
+    )
+
+
 def suite_root() -> Path:
     """Return the repository / plugin root that contains skills/ and scripts/.
 
-    Standard installations report their own package parent. In a source
-    layout, look upward for scripts/repo_seo_baseline.py, then fall back to
-    the package parent (or repository root for src/seo_agent_suite).
+    Standard installations report their own package parent. In a
+    src layout, use that checkout even if its collector bundle is incomplete.
+    Other layouts may locate their suite root using the collector marker.
     """
     here = package_dir()
     # An installed package can live inside another checkout (e.g. its .venv).
-    if here.parent.name in _INSTALL_DIRS:
+    if _is_installed_package(here):
         return here.parent
+    if here.parent.name == "src":
+        return here.parent.parent
     for candidate in (here, *here.parents):
         marker = candidate / "scripts" / "repo_seo_baseline.py"
         if marker.is_file():
             return candidate
-    if here.parent.name == "src":
-        return here.parent.parent
     return here.parent
 
 
@@ -40,7 +49,7 @@ def scripts_dir() -> Path:
     root = suite_root()
     path = root / "scripts"
     # A top-level scripts package in site-packages is not our collector bundle.
-    if package_dir().parent.name in _INSTALL_DIRS or not path.is_dir():
+    if _is_installed_package(package_dir()) or not path.is_dir():
         raise FileNotFoundError(
             f"SEO Agent Suite scripts/ not found under {root}. "
             "Run from a source checkout or install the package editable "

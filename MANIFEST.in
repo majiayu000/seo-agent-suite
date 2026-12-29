@@ -1,0 +1,2 @@
+include references/comparison-metadata.schema.json references/comparison-metadata-v2.schema.json
+include tests/fixtures/comparison_metadata/*.json
