@@ -1,0 +1,19 @@
+[
+  {
+    "path": "scripts/site_meta_audit.py",
+    "before_sha256": "62104094c6252f6569972a5cd4d0f2f74ceccc69f9ace275e943ec6549a79e71",
+    "after_sha256": "f2108be7e193f2235e4334bd47c05590590501bccd3f8d73e91c61417e18922e",
+    "hunks": [
+      {
+        "before_start": 359,
+        "after_start": 359,
+        "before": [],
+        "after": [
+          "                # HTML freezes either of these base schemes to the document fallback URL.\n",
+          "                if urllib.parse.urlsplit(base).scheme in {\"data\", \"javascript\"}:\n",
+          "                    base = base_url\n"
+        ]
+      }
+    ]
+  }
+]
