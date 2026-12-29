@@ -98,6 +98,24 @@ class CompareTests(unittest.TestCase):
                     self.assertEqual(result["reasons"][0]["input"], side)
                     self.assertEqual(result["reasons"][0]["code"], "invalid_comparison_metadata")
 
+    def test_complete_evaluation_needs_a_recorded_evidence_ref_on_both_sides(self):
+        for side in ("before", "after"):
+            with self.subTest(side=side):
+                before, after = report(False), report(True)
+                source = before if side == "before" else after
+                source["findings"] = []
+                attach(source)
+                row = source["comparison"]["evaluations"][0]
+                self.assertEqual(row["legacy_finding_ids"], [])
+                # A valid non-default pointer is still accepted.
+                row["evidence_refs"] = ["/checks/has_canonical"]
+                self.assertEqual(compare(before, after)["counts"]["resolved"], 5)
+                row["evidence_refs"] = []
+                result = self.assert_incomparable(before, after)
+                self.assertEqual(result["reasons"], [
+                    {"input": side, "code": "missing_evaluation_evidence"},
+                ])
+
     def test_legacy_never_upgraded(self):
         before = report()
         del before["comparison"]
