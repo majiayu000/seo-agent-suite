@@ -32,18 +32,19 @@ async function main() {
       res.writeHead(200, { 'Content-Type': 'application/xml' });
       return res.end(`<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${inventory.map(p => `<url><loc>${origin}${p}</loc></url>`).join('')}</urlset>`);
     }
-    const missing = !inventory.includes(route) && !['/mobile-gap', '/bad/en', '/bad/zh'].includes(route);
+    const missing = !inventory.includes(route) && !['/mobile-gap', '/bad/en', '/bad/zh', '/wrong/en', '/wrong/zh'].includes(route);
     const locale = route === '/en' || route === '/zh';
     const alternates = locale ? `<link rel="alternate" hreflang="en" href="${origin}/en"><link rel="alternate" hreflang="zh" href="${origin}/zh">` :
       route === '/bad/en' ? `<link rel="alternate" hreflang="en" href="${origin}/bad/en"><link rel="alternate" hreflang="zh" href="${origin}/bad/zh">` :
-      route === '/bad/zh' ? `<link rel="alternate" hreflang="zh" href="${origin}/bad/zh">` : '';
+      route === '/bad/zh' ? `<link rel="alternate" hreflang="zh" href="${origin}/bad/zh">` :
+      route.startsWith('/wrong/') ? `<link rel="alternate" hreflang="en" href="${origin}/wrong/en"><link rel="alternate" hreflang="en" href="${origin}/wrong/zh"><link rel="help" hreflang="zh" href="${origin}/wrong/zh">` : '';
     const primary = route === '/mobile-gap' && /Mobile/.test(req.headers['user-agent']) ? '' : 'Primary task instructions';
     const links = route === '/' ? ['/linked', '/spa/deep', '/en', '/zh'] : route === '/en' ? ['/zh'] : route === '/zh' ? ['/en'] : [];
     const media = route === '/' ? `<img src="/image.svg" alt="Blue diagram" width="32" height="32"><img src="/image.svg" alt="" width="32" height="32"><figure><video controls preload="metadata" poster="/image.svg"><source src="/video.webm" type="video/webm"></video><figcaption>Fixture video demonstration</figcaption></figure>` : '';
     const videoSchema = route === '/' ? `<script type="application/ld+json">${JSON.stringify({ '@context': 'https://schema.org', '@type': 'VideoObject', name: 'Fixture video demonstration', contentUrl: origin + '/video.webm', thumbnailUrl: origin + '/image.svg', uploadDate: '2026-10-05', duration: 'PT1S' })}</script>` : '';
     const script = route === '/spa/deep' ? `<script>document.querySelector('main').innerHTML='<h1>Deep route</h1><p>Rendered primary task</p><a href="/linked">Next</a>';document.title='Rendered deep route';const s=document.createElement('script');s.type='application/ld+json';s.textContent=JSON.stringify({'@context':'https://schema.org','@type':'WebPage'});document.head.append(s);document.body.dataset.ready='true';</script>` : `<script>document.body.dataset.ready='true';</script>`;
     res.writeHead(missing ? 404 : 200, { 'Content-Type': 'text/html; charset=utf-8' });
-    res.end(`<!doctype html><html lang="${route === '/zh' ? 'zh' : 'en'}"><head><title>${missing ? 'Not found' : 'Fixture page'}</title><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="index,follow"><link rel="canonical" href="${origin}${route}">${alternates}${videoSchema}</head><body><main>${route === '/spa/deep' ? '' : `<h1>${missing ? 'Not found' : 'Fixture page'}</h1><p>${missing ? 'No such page' : primary}</p>`}${links.map(p => `<a href="${p}">${p}</a>`).join('')}${media}</main>${script}</body></html>`);
+    res.end(`<!doctype html><html lang="${route.endsWith('/zh') ? 'zh' : 'en'}"><head><title>${missing ? 'Not found' : 'Fixture page'}</title><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="index,follow"><link rel="canonical" href="${origin}${route}">${alternates}${videoSchema}</head><body><main>${route === '/spa/deep' ? '' : `<h1>${missing ? 'Not found' : 'Fixture page'}</h1><p>${missing ? 'No such page' : primary}</p>`}${links.map(p => `<a href="${p}">${p}</a>`).join('')}${media}</main>${script}</body></html>`);
   });
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   origin = `http://127.0.0.1:${server.address().port}`;
@@ -90,7 +91,7 @@ async function main() {
               main_text: main.innerText.replace(/\s+/g, ' ').trim(), h1: [...document.querySelectorAll('h1')].map(n => n.innerText), links,
               canonicals: [...document.querySelectorAll('link[rel="canonical"]')].map(n => n.href),
               robots: [...document.querySelectorAll('meta[name="robots"]')].map(n => n.content),
-              hreflang: [...document.querySelectorAll('link[hreflang]')].map(n => ({ language: n.hreflang, url: n.href })),
+              hreflang: [...document.querySelectorAll('link[rel~="alternate" i][hreflang][href]')].map(n => ({ language: n.hreflang, url: n.href })),
               json_ld: [...document.querySelectorAll('script[type="application/ld+json"]')].map(n => n.textContent),
               images: [...main.querySelectorAll('img')].map(n => ({ src: n.currentSrc || n.src, alt: n.getAttribute('alt'), width: n.width, height: n.height, natural_width: n.naturalWidth })),
               videos: [...main.querySelectorAll('video')].map(n => ({ src: n.currentSrc, poster: n.poster, ready_state: n.readyState, error: n.error && n.error.code })) };
@@ -98,7 +99,7 @@ async function main() {
       } finally { await page.close(); }
     }
     const captures = {};
-    for (const route of [...inventory, '/does-not-exist', '/mobile-gap', '/bad/en', '/bad/zh']) {
+    for (const route of [...inventory, '/does-not-exist', '/mobile-gap', '/bad/en', '/bad/zh', '/wrong/en', '/wrong/zh']) {
       captures[route] = await capture(desktop, origin + route, `fixture-${route.replaceAll('/', '_') || 'root'}`);
     }
     const deep = captures['/spa/deep'];
@@ -120,18 +121,22 @@ async function main() {
     const mobileGap = await capture(mobile, origin + '/mobile-gap', 'fixture-mobile-gap');
     assert.notEqual(mobileGap.main_text, captures['/mobile-gap'].main_text);
     report.checks.mobile = { outcome: 'passed', equivalent_fields: fields, intentional_missing_primary_content_detected: true, desktop_user_agent: captures['/'].user_agent, mobile_user_agent: mobileHome.user_agent, desktop_viewport: captures['/'].viewport, mobile_viewport: mobileHome.viewport };
-    function reciprocal(source, target) {
-      return source.hreflang.some(a => a.url === target.url) && target.hreflang.some(a => a.url === source.url);
+    function linksToLocale(source, target, language) {
+      return source.hreflang.some(a => a.url === target.url && a.language.toLowerCase() === language);
+    }
+    function reciprocal(en, zh) {
+      return linksToLocale(en, zh, 'zh') && linksToLocale(zh, en, 'en');
     }
     assert.equal(reciprocal(captures['/en'], captures['/zh']), true);
     assert.equal(reciprocal(captures['/bad/en'], captures['/bad/zh']), false);
-    for (const route of ['/en', '/zh']) {
+    assert.equal(reciprocal(captures['/wrong/en'], captures['/wrong/zh']), false);
+    for (const [route, language] of [['/en', 'en'], ['/zh', 'zh']]) {
       const p = captures[route];
-      assert(p.hreflang.some(a => a.url === p.url));
+      assert(linksToLocale(p, p, language));
       assert.deepEqual(p.canonicals, [p.url]);
       assert.equal(p.http_status, 200);
     }
-    report.checks.hreflang = { outcome: 'passed', reciprocal_self_canonical_http_200: true, intentional_missing_return_detected: true };
+    report.checks.hreflang = { outcome: 'passed', reciprocal_self_canonical_http_200: true, intentional_missing_return_detected: true, intentional_mislabeled_alternate_detected: true };
     const reachable = new Set(['/']);
     const queue = ['/'];
     while (queue.length) {
