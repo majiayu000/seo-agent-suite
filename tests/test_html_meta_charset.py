@@ -20,6 +20,32 @@ class HtmlMetaCharsetTests(unittest.TestCase):
         self.assertEqual(code, 0)
         return report
 
+    def test_duplicate_encoding_attributes_keep_the_first_value(self):
+        for declaration in (
+            '<meta charset="windows-1252" CHARSET="utf-8">',
+            '<meta http-equiv="content-type" HTTP-EQUIV="refresh" content="text/html; charset=windows-1252">',
+            '<meta http-equiv="content-type" content="text/html; charset=windows-1252" CONTENT="text/html; charset=utf-8">',
+        ):
+            with self.subTest(declaration=declaration):
+                report = self.report((declaration + '<title>Café</title>').encode("cp1252"))
+                self.assertEqual(report["title"], "Café")
+                self.assertTrue(report["page"]["html_duplicate_charset"])
+                self.assertEqual(validate_site_comparison_metadata(report), [])
+                data = json.dumps(report).encode()
+                comparison = compare_reports(data, data)
+                self.assertEqual((comparison["status"], comparison["changes"]), ("incomparable", []))
+
+    def test_matching_duplicates_and_http_charset_remain_comparable(self):
+        for declaration, media in (
+            ('<meta charset="utf-8" charset="utf-8">', 'text/html'),
+            ('<meta charset="windows-1252" charset="utf-8">', 'text/html; charset=utf-8'),
+        ):
+            with self.subTest(declaration=declaration):
+                report = self.report((declaration + PAGE).encode(), media)
+                self.assertEqual(report["title"], TITLE)
+                self.assertNotIn("html_duplicate_charset", report["page"])
+                self.assertEqual(report["comparison"]["scope"]["configuration_status"], "verified")
+
     def test_utf16_meta_keeps_observed_html_and_records_decode_adjustment(self):
         for label in ("utf-16", "UTF-16LE", "uTf-16Be"):
             for declaration in (f'<meta charset="{label}">',

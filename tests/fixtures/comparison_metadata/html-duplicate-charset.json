@@ -1,0 +1,108 @@
+[
+  {
+    "path": "scripts/public_http.py",
+    "before_sha256": "7c7de00223ad812c5e21dbf7596b411240eceb950b2540ed5baa50b75e2eaa12",
+    "after_sha256": "b4cc149f8a443985ebebdaafb1da67f186bde5c0480e420f40766892c2408899",
+    "hunks": [
+      {
+        "before_start": 190,
+        "after_start": 190,
+        "before": [],
+        "after": [
+          "        self.legacy_charset: str | None = None\n"
+        ]
+      },
+      {
+        "before_start": 192,
+        "after_start": 193,
+        "before": [
+          "        if tag != \"meta\" or self.charset is not None:\n"
+        ],
+        "after": [
+          "        if tag != \"meta\" or (self.charset is not None and self.legacy_charset is not None):\n"
+        ]
+      },
+      {
+        "before_start": 194,
+        "after_start": 195,
+        "before": [
+          "        attributes = dict(attrs)\n"
+        ],
+        "after": [
+          "        last = dict(attrs)\n",
+          "        first = dict(reversed(attrs))\n",
+          "        if self.charset is None:\n",
+          "            self.charset = self._declared(first)\n",
+          "        if self.legacy_charset is None:\n",
+          "            self.legacy_charset = self._declared(last)\n",
+          "\n",
+          "    @staticmethod\n",
+          "    def _declared(attributes: dict[str, str | None]) -> str | None:\n"
+        ]
+      },
+      {
+        "before_start": 196,
+        "after_start": 205,
+        "before": [
+          "            self.charset = charset_from_content_type(f\"text/html; charset={attributes['charset']}\")\n",
+          "        elif (attributes.get(\"http-equiv\") or \"\").lower() == \"content-type\":\n",
+          "            self.charset = charset_from_content_type(attributes.get(\"content\"))\n"
+        ],
+        "after": [
+          "            return charset_from_content_type(f\"text/html; charset={attributes['charset']}\")\n",
+          "        if (attributes.get(\"http-equiv\") or \"\").lower() == \"content-type\":\n",
+          "            return charset_from_content_type(attributes.get(\"content\"))\n",
+          "        return None\n",
+          "\n",
+          "\n",
+          "def _html_charsets(body: bytes) -> tuple[str | None, str | None]:\n",
+          "    # Latin-1 preserves the ASCII markup while avoiding guesses about body text.\n",
+          "    parser = _HTMLCharsetParser()\n",
+          "    parser.feed(body.decode(\"latin-1\"))\n",
+          "    return parser.charset, parser.legacy_charset\n"
+        ]
+      },
+      {
+        "before_start": 202,
+        "after_start": 219,
+        "before": [
+          "    # Latin-1 preserves the ASCII markup while avoiding guesses about body text.\n",
+          "    parser = _HTMLCharsetParser()\n",
+          "    parser.feed(body.decode(\"latin-1\"))\n",
+          "    return parser.charset\n"
+        ],
+        "after": [
+          "    return _html_charsets(body)[0]\n"
+        ]
+      },
+      {
+        "before_start": 731,
+        "after_start": 745,
+        "before": [],
+        "after": [
+          "    duplicate_changed = False\n"
+        ]
+      },
+      {
+        "before_start": 732,
+        "after_start": 747,
+        "before": [
+          "        charset = charset_from_html(body)\n"
+        ],
+        "after": [
+          "        first, legacy = _html_charsets(body)\n",
+          "        charset = first if media_type == \"text/html\" else legacy\n",
+          "        duplicate_changed = media_type == \"text/html\" and first != legacy\n"
+        ]
+      },
+      {
+        "before_start": 750,
+        "after_start": 767,
+        "before": [],
+        "after": [
+          "        **({\"html_duplicate_charset\": True} if duplicate_changed else {}),\n"
+        ]
+      }
+    ]
+  }
+]
