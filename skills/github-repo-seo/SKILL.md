@@ -30,8 +30,9 @@ seo-agent repo-baseline --root /absolute/path/to/target-repo --project-yaml /abs
 4. If a public site exists, run:
 
 ```bash
-seo-agent site-meta <homepage> --json
-# legacy: python3 scripts/site_meta_audit.py <homepage> --json
+# Set the URL you intend to audit, for example: AUDIT_URL='https://example.com/docs/'
+seo-agent site-meta "${AUDIT_URL:?Set AUDIT_URL to the public page URL first}" --json
+# legacy: python3 scripts/site_meta_audit.py "${AUDIT_URL:?Set AUDIT_URL to the public page URL first}" --json
 ```
 
 Prefer the Report Envelope `findings[]` when writing the audit report.
