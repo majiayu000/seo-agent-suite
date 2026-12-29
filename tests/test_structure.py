@@ -27,10 +27,11 @@ def parse_frontmatter(path: Path) -> dict[str, str]:
     text = path.read_text(encoding="utf-8")
     if not text.startswith("---\n"):
         fail(f"{path.relative_to(ROOT)} missing YAML frontmatter")
-    try:
-        _, raw, _ = text.split("---", 2)
-    except ValueError:
+    header = text[4:]
+    closing = re.search(r"^---[ \t]*$", header, re.MULTILINE)
+    if closing is None:
         fail(f"{path.relative_to(ROOT)} has invalid frontmatter fence")
+    raw = header[:closing.start()]
     data: dict[str, str] = {}
     for line in raw.strip().splitlines():
         if not line.strip():
