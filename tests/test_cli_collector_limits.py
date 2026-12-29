@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import io
 import json
+import os
 import shlex
 import shutil
 import socket
@@ -11,7 +12,7 @@ import sys
 import tempfile
 import unittest
 from contextlib import chdir, contextmanager, redirect_stdout, redirect_stderr
-from pathlib import Path
+from pathlib import Path, PurePosixPath, PureWindowsPath
 from unittest.mock import Mock, patch
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -268,7 +269,23 @@ class CollectorLimitTests(unittest.TestCase):
                             self.assertEqual(code, 1)
 
 
+def wheel_launchers(venv, platform):
+    if platform == 'nt':
+        return venv / 'Scripts/python.exe', venv / 'Scripts/seo-agent.exe'
+    return venv / 'bin/python', venv / 'bin/seo-agent'
+
+
 class InstalledWheelLimitTests(unittest.TestCase):
+    def test_wheel_launchers_match_installed_layouts(self):
+        for root, platform, expected in (
+            (PureWindowsPath('C:/fixture with spaces/env'), 'nt',
+             ('Scripts/python.exe', 'Scripts/seo-agent.exe')),
+            (PurePosixPath('/fixture with spaces/env'), 'posix',
+             ('bin/python', 'bin/seo-agent')),
+        ):
+            with self.subTest(platform=platform):
+                self.assertEqual(wheel_launchers(root, platform), tuple(root / name for name in expected))
+
     def test_installed_wheel_outside_checkout(self):
         # Build in disposable source and install only into a disposable venv.
         with tempfile.TemporaryDirectory(prefix='seo-cli-limits-') as tmp:
@@ -283,9 +300,8 @@ class InstalledWheelLimitTests(unittest.TestCase):
                 return result
             run([sys.executable, '-c', 'import setuptools.build_meta as b; b.build_wheel(' + repr(str(wheels)) + ')'], cwd=source)
             run([sys.executable, '-m', 'venv', str(tmp / 'venv')])
-            python = tmp / 'venv/bin/python'
+            python, console = wheel_launchers(tmp / 'venv', os.name)
             run([str(python), '-m', 'pip', 'install', '--no-deps', '--no-index', str(next(wheels.glob('*.whl')))], cwd=tmp)
-            console = tmp / 'venv/bin/seo-agent'
             run([str(console), 'doctor'], cwd=tmp)
             probe = '\n'.join([
                 'import runpy, unittest',
@@ -308,7 +324,6 @@ class InstalledWheelLimitTests(unittest.TestCase):
             target.mkdir()
             (target / 'README.md').write_text('# demo\n')
             # Real console entrypoint, with optional command-line providers disabled.
-            import os
             env = {**os.environ, 'PATH': '', 'PYTHONPATH': ''}
             for command in ('repo-baseline', 'repo'):
                 result = subprocess.run([str(console), command, '--root=-target',
