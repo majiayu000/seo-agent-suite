@@ -41,6 +41,38 @@ class InstalledCollectorOwnershipTests(unittest.TestCase):
                                        ("has_repo_script", "has_site_script", "has_public_http")),
                                  tuple(n in own for n in names))
 
+    def test_foreign_editable_finder_cannot_supply_collectors(self):
+        foreign = Path("/editable/other/scripts")
+        spec = SimpleNamespace(submodule_search_locations=[str(foreign)])
+        checkout = Path("/active")
+        source = checkout / "src" / "seo_agent_suite"
+        installed = checkout / "site-packages" / "seo_agent_suite"
+        names = ("repo_seo_baseline.py", "site_meta_audit.py", "public_http.py")
+        for package, own, available, expected in (
+            (source, checkout / "scripts", names, checkout / "scripts"),
+            (source, checkout / "scripts", names[1:], checkout / "scripts"),
+            (source, checkout / "scripts", (), None),
+            (installed, installed / "collectors", names, installed / "collectors"),
+            (installed, installed / "collectors", (), None),
+        ):
+            dirs = {foreign, own} if available else {foreign}
+            files = {foreign / name for name in names} | {own / name for name in available}
+            with (self.subTest(package=package, available=available),
+                  patch.object(paths, "package_dir", return_value=package),
+                  patch.object(paths.importlib.util, "find_spec", return_value=spec),
+                  patch.object(Path, "glob", return_value=[]),
+                  patch.object(Path, "is_file", lambda p: p in files),
+                  patch.object(Path, "is_dir", lambda p: p in dirs),
+                  patch.object(mcp_server, "_require_mcp", side_effect=ImportError),
+                  redirect_stdout(io.StringIO()) as stdout):
+                code = cli.main(["doctor"])
+                checks = json.loads(stdout.getvalue())["doctor"]
+                self.assertEqual(checks["scripts_dir"], str(expected) if expected else None)
+                self.assertEqual(code, 0 if available == names else 1)
+                self.assertEqual(tuple(checks[k] for k in
+                                       ("has_repo_script", "has_site_script", "has_public_http")),
+                                 tuple(name in available for name in names))
+
     def test_nested_install_and_checkout(self):
         checkout = Path("/project")
         outer = checkout / "scripts"
