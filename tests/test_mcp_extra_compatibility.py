@@ -37,6 +37,10 @@ class McpExtraCompatibilityTests(unittest.TestCase):
         server = build_server()
         self.assertIsInstance(server, FastMCP)
         self.assertIn("Does not claim rankings", server.instructions)
+        self.assertIn("findings[].confidence", server.instructions)
+        for value in ("confirmed", "likely", "hypothesis"):
+            with self.subTest(confidence=value):
+                self.assertRegex(server.instructions, rf"\b{value}\b")
         tools = asyncio.run(server.list_tools())
         self.assertEqual({tool.name for tool in tools}, {"doctor", "repo_baseline", "site_meta"})
 

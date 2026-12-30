@@ -22,7 +22,7 @@ def build_server():
         "seo-agent-suite",
         instructions=(
             "Evidence-backed SEO audits for open-source discoverability. "
-            "Prefer findings[] (Confirmed/Likely/Hypothesis). "
+            "Use findings[].confidence values: confirmed, likely, hypothesis. "
             "Does not claim rankings or mutate remote sites."
         ),
     )
