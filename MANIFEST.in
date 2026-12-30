@@ -2,3 +2,4 @@ include references/comparison-metadata.schema.json references/comparison-metadat
 include tests/fixtures/comparison_metadata/*.json
 include .codex-plugin/plugin.json
 include skills/*/SKILL.md
+include CHANGELOG.md references/*.md tests/browser_acceptance.cjs
