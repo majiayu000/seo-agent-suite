@@ -1,0 +1,45 @@
+[
+  {
+    "path": "scripts/site_meta_audit.py",
+    "before_sha256": "f2108be7e193f2235e4334bd47c05590590501bccd3f8d73e91c61417e18922e",
+    "after_sha256": "3dcc889b512dbf84efb5e811b3784f4630ae0c280c7e361985dfbb52e0c1ffa0",
+    "hunks": [
+      {
+        "before_start": 359,
+        "after_start": 359,
+        "before": [
+          "                # HTML freezes either of these base schemes to the document fallback URL.\n",
+          "                if urllib.parse.urlsplit(base).scheme in {\"data\", \"javascript\"}:\n"
+        ],
+        "after": [
+          "                # A failed base parse freezes to the fallback document URL.\n",
+          "                parsed_base = urllib.parse.urlsplit(base)\n",
+          "                if parsed_base.scheme in {\"http\", \"https\"}:\n",
+          "                    _ = parsed_base.port  # urllib defers port validation until access.\n",
+          "                if parsed_base.scheme in {\"data\", \"javascript\"}:\n"
+        ]
+      },
+      {
+        "before_start": 362,
+        "after_start": 365,
+        "before": [],
+        "after": [
+          "            except ValueError:\n",
+          "                base = base_url\n",
+          "                evidence[\"base_resolution_error\"] = \"invalid document base; used document URL\"\n",
+          "            try:\n"
+        ]
+      },
+      {
+        "before_start": 366,
+        "after_start": 373,
+        "before": [
+          "                evidence[\"resolution_error\"] = \"invalid document base or link URL\"\n"
+        ],
+        "after": [
+          "                evidence[\"resolution_error\"] = \"invalid link URL\"\n"
+        ]
+      }
+    ]
+  }
+]

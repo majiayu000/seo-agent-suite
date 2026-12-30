@@ -22,6 +22,10 @@ class ComparisonSdistTests(unittest.TestCase):
         self.assertEqual(len(skills), 4)
         inputs.extend(skills)
         inputs.append(ROOT / ".codex-plugin/plugin.json")
+        # The archived README and installed skill instructions point to these
+        # guides; the optional browser runbook also invokes its fixture script.
+        inputs.extend((ROOT / "references").glob("*.md"))
+        inputs.extend((ROOT / "CHANGELOG.md", ROOT / "tests/browser_acceptance.cjs"))
         with tempfile.TemporaryDirectory() as tmp:
             checkout, output = Path(tmp) / "source", Path(tmp) / "dist"
             shutil.copytree(ROOT, checkout, ignore=shutil.ignore_patterns(
