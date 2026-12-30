@@ -279,7 +279,8 @@ def validate_site_comparison_metadata(report, requested_url=_MISSING, runtime_po
         expected["provenance"]["url_redaction"] = "applied"
     # A failed/non-exact capture may conservatively leave redaction unknown
     # even when its safe requested string is retained (reviewed error example).
-    if target.get("identity_state") == "unknown" and provenance.get("url_redaction") == "unknown":
+    if (target.get("identity_state") == "unknown" and provenance.get("url_redaction") == "unknown"
+            and expected["provenance"]["url_redaction"] == "none"):
         expected["provenance"]["url_redaction"] = "unknown"
     if report.get("schema_version") != SCHEMA_VERSION:
         errors.append("unsupported containing report schema")
