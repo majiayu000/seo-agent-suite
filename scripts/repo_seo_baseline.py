@@ -715,6 +715,22 @@ def parse_scalar(value: str, *, sequence_item: bool = False) -> object:
     return value
 
 
+def _discoverability_header(line: str) -> re.Match[str] | None:
+    """Match a direct root key by its decoded YAML name."""
+    plain = re.match(r"^discoverability[ \t]*:(?=[ \t]|$)", line)
+    if plain or not line.startswith(("'", '"')):
+        return plain
+    quoted = re.match(r'''^("(?:[^"\\]|\\.)*"|'(?:[^']|'')*')[ \t]*:(?=[ \t]|$)''', line)
+    if quoted:
+        try:
+            key = parse_scalar(quoted.group(1))
+        except ValueError:
+            return None  # Other top-level declarations are outside this partial parser.
+        if key == "discoverability":
+            return quoted
+    return None
+
+
 def parse_shipwise_discoverability(path: Path, max_input_bytes: int | None = None) -> dict:
     try:
         # read_input_text normalizes CR/LF pairs and CR to LF. YAML 1.2
@@ -740,7 +756,7 @@ def parse_shipwise_discoverability(path: Path, max_input_bytes: int | None = Non
                 if found_block:
                     break
                 seen_key = False
-            elif header := re.match(r"^discoverability[ \t]*:(?=[ \t]|$)", line):
+            elif header := _discoverability_header(line):
                 if seen_key:
                     raise ValueError(f"{path}: duplicate top-level discoverability key at line {line_number}")
                 seen_key = True
@@ -1068,7 +1084,9 @@ def npm_query_versions(manifests: list[dict], explicit_names: list[str]) -> dict
             continue
         config = item.get("publishConfig")
         registry = config.get("registry") if isinstance(config, dict) else None
-        if item.get("private", False) is False and uses_public_npm_registry(registry):
+        access = config.get("access") if isinstance(config, dict) else None
+        if (item.get("private", False) is False and access in (None, "public")
+                and uses_public_npm_registry(registry)):
             public.setdefault(name, []).append(item.get("version"))
         elif name in explicit_names:
             explicit_only.setdefault(name, []).append(item.get("version"))

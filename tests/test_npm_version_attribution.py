@@ -28,7 +28,7 @@ class NpmVersionAttributionTests(unittest.TestCase):
             def run(args, **kwargs):
                 if args[0] == "npm":
                     calls.append(args)
-                    return {"status": "ok", "stdout": '{"name":"demo","version":"2.0.0"}'}
+                    return {"status": "ok", "stdout": json.dumps({"name": args[-1], "version": "2.0.0"})}
                 return {"status": "skipped"}
 
             out = io.StringIO()
@@ -36,6 +36,24 @@ class NpmVersionAttributionTests(unittest.TestCase):
                 code = main(["repo-baseline", "--root", str(root), "--json", *options])
             self.assertEqual(code, 0)
             return json.loads(out.getvalue())["registry"]["npm"], len(calls)
+
+    def test_publish_access_controls_automatic_queries_and_version_sources(self):
+        name = "@example/demo"
+        public = ("public", {"name": name, "version": "2.0.0", "publishConfig": {"access": "public"}})
+        for access in ("restricted", "private", "unknown", False, []):
+            with self.subTest(access=access):
+                hidden = ("hidden", {"name": name, "version": "1.0.0", "publishConfig": {"access": access}})
+                self.assertEqual(self.audit([hidden]), ({}, 0))
+                rows, calls = self.audit([hidden], "--npm", name)
+                self.assertEqual((calls, rows[name]["local_version"]), (1, "1.0.0"))
+                for options in ((), ("--npm", name)):
+                    rows, calls = self.audit([hidden, public], *options)
+                    self.assertEqual((calls, rows[name]["local_version"]), (1, "2.0.0"))
+                    self.assertIs(rows[name]["version_matches"], True)
+        for config in ({}, {"access": None}, {"access": "public"}):
+            with self.subTest(config=config):
+                rows, calls = self.audit([("package", {"name": name, "version": "2.0.0", "publishConfig": config})])
+                self.assertEqual((calls, rows[name]["local_version"]), (1, "2.0.0"))
 
     def test_public_registry_endpoint_spellings_are_eligible(self):
         for registry in ("https://registry.npmjs.org/", "https://REGISTRY.NPMJS.ORG",
