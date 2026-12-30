@@ -1100,7 +1100,13 @@ def npm_query_versions(manifests: list[dict], explicit_names: list[str]) -> dict
 
 
 def npm_registry_check(name: str, local_version: object = None, expected_repository: object = None, *, cwd: Path | None = None) -> dict:
-    result = run_cmd(["npm", "view", "--json", "--registry", "https://registry.npmjs.org", "--", name], cwd=cwd)
+    registry = "https://registry.npmjs.org"
+    # npm chooses a per-scope registry before --registry, including the
+    # configured default scope for unscoped operands.
+    args = ["npm", "view", "--json", "--registry", registry, "--scope="]
+    if name.startswith("@"):
+        args.append(f"--{name.partition('/')[0]}:registry={registry}")
+    result = run_cmd([*args, "--", name], cwd=cwd)
     result.update({"registry": "npmjs.org", "local_version": local_version,
                    "expected_repository": expected_repository, "repository_matches": None})
     if result.get("status") != "ok":

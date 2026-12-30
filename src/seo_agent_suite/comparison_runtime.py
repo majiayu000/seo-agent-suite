@@ -10,6 +10,7 @@ from __future__ import annotations
 import __future__
 import hashlib
 import inspect
+from functools import partial
 from html.parser import HTMLParser
 from types import CodeType, FunctionType
 
@@ -96,7 +97,7 @@ def _code(value):
     return value
 
 
-def _known(function, name, sources=None):
+def _matches_source(function, name, sources=None, *, compiled_modules):
     if not isinstance(function, FunctionType) and not (name == "MetaParser" and isinstance(function, type)):
         return False
     try:
@@ -104,8 +105,10 @@ def _known(function, name, sources=None):
         if hashlib.sha256(source.encode()).hexdigest() != (_SOURCE if sources is None else sources)[name]:
             return False
         module_source = "".join(inspect.findsource(function)[0])
-        compiled = compile(module_source, "<known-site-method>", "exec",
-                           flags=__future__.annotations.compiler_flag, dont_inherit=True)
+        if module_source not in compiled_modules:
+            compiled_modules[module_source] = compile(module_source, "<known-site-method>", "exec",
+                                                      flags=__future__.annotations.compiler_flag, dont_inherit=True)
+        compiled = compiled_modules[module_source]
         expected = next(c for c in compiled.co_consts if isinstance(c, CodeType) and c.co_name == name)
         if name == "MetaParser":
             # Pin the reviewed parser methods as executed, including rejecting
@@ -162,6 +165,9 @@ def resolve_site_runtime_policy(module, *, audit_options=_MISSING):
     # No active or explicit limit options are represented by this contract.
     if audit_options is not _MISSING and (type(audit_options) is not dict or audit_options):
         return policy
+    # Cache only compilation of identical text within this invocation. Recheck
+    # each live binding, its source and its executed code on every match.
+    _known = partial(_matches_source, compiled_modules={})
     audit = getattr(module, "audit", None)
     textarea_source = _XHTML_TEXT_SOURCE if _known(audit, "audit", _XHTML_TEXT_SOURCE) else _TEXTAREA_SOURCE
     textarea_variant = _known(audit, "audit", textarea_source)
