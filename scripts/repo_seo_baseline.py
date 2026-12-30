@@ -665,6 +665,10 @@ def parse_scalar(value: str, *, sequence_item: bool = False) -> object:
         if property_value.startswith("!"):
             tag = property_value
         value = value[match.end():]
+    # YAML 1.2 reserves @ and ` at the start of a plain scalar, including
+    # after node properties. Quoting them or using them later is valid.
+    if value.startswith(("@", "`")):
+        raise ValueError("quote a discoverability value starting with a reserved YAML indicator")
     if tag is not None and tag not in {"!", "!!str", "!<tag:yaml.org,2002:str>"}:
         return None
     quoted_token = r'''("(?:[^"\\]|\\.)*"|'(?:[^']|'')*')'''
