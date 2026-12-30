@@ -774,6 +774,22 @@ class ComparisonContractTests(unittest.TestCase):
         self.assertEqual(report["comparison"]["collection"]["completion"], "unknown")
         self.assert_valid(report, runtime_policy=policy)
 
+    def test_runtime_compiles_each_collector_source_once_per_invocation(self):
+        site = cli.load_script("site_meta_audit.py")
+        from seo_agent_suite import comparison_runtime
+
+        calls = []
+        def observed(source, *args, **kwargs):
+            calls.append(source)
+            return compile(source, *args, **kwargs)
+
+        with patch.object(comparison_runtime, "compile", observed, create=True):
+            for _ in range(2):
+                calls.clear()
+                self.assertEqual(resolve_site_runtime_policy(site, audit_options={}), POLICY)
+                self.assertGreaterEqual(len(calls), 2)
+                self.assertEqual(len(calls), len(set(calls)))
+
     def test_stock_compiler_annotation_helpers_preserve_known_runtime(self):
         site = cli.load_script("site_meta_audit.py")
         self.assertEqual(resolve_site_runtime_policy(site, audit_options={}), POLICY)
