@@ -92,7 +92,10 @@ class VersionFlagTests(unittest.TestCase):
         code, out, err = self.invoke(["compare", "-", "-", "--json"])
         self.assertEqual(code, 2)
         self.assertEqual(err, "")
-        self.assertEqual(json.loads(out)["reasons"], [{"input": "before", "code": "stdin_not_supported"}])
+        self.assertEqual(json.loads(out)["reasons"], [
+            {"input": "before", "code": "stdin_not_supported"},
+            {"input": "after", "code": "stdin_not_supported"},
+        ])
 
     def test_version_like_subcommand_arguments_are_not_reinterpreted(self):
         for argv in (["repo", "--npm=--version"], ["site", "--", "--version"]):
