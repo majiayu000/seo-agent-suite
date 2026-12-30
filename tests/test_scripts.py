@@ -1959,7 +1959,9 @@ class RegistryPackageNameTests(unittest.TestCase):
         self.assertEqual(set(payload["registry"]["crates"]), set(cargo_names))
         self.assertEqual(
             [command for command in commands if command[0] == "npm"],
-            [["npm", "view", "--json", "--registry", "https://registry.npmjs.org", "--", name] for name in npm_names],
+            [["npm", "view", "--json", "--registry", "https://registry.npmjs.org", "--scope=",
+              *([f"--{name.split('/')[0]}:registry=https://registry.npmjs.org"] if name.startswith("@") else []),
+              "--", name] for name in npm_names],
         )
         self.assertEqual(
             self.registry_urls,
@@ -1969,6 +1971,30 @@ class RegistryPackageNameTests(unittest.TestCase):
         for name in cargo_names:
             self.assertEqual(payload["registry"]["crates"][name]["name"], name)
             self.assertEqual(payload["registry"]["crates"][name]["published_version"], "1.0.0")
+
+    def test_npm_scope_config_cannot_redirect_public_registry_evidence(self) -> None:
+        module = load_script("repo_seo_baseline.py")
+        if not module.shutil.which("npm"):
+            self.skipTest("npm unavailable")
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            # An empty cache + offline mode reveals the selected URL without a request.
+            config = {
+                "PATH": os.environ["PATH"], "HOME": tmp, "NPM_CONFIG_OFFLINE": "true",
+                "NPM_CONFIG_USERCONFIG": str(root / "user.npmrc"),
+                "NPM_CONFIG_GLOBALCONFIG": str(root / "global.npmrc"),
+                "NPM_CONFIG_CACHE": str(root / "cache"), "NPM_CONFIG_LOGS_MAX": "0",
+                "NPM_CONFIG_UPDATE_NOTIFIER": "false", "NPM_CONFIG_SCOPE": "@fixture",
+                "NPM_CONFIG_@fixture:registry": "https://mirror.example.invalid/",
+            }
+            with mock.patch.dict(os.environ, config, clear=True):
+                for name in ("@fixture/example", "example"):
+                    with self.subTest(name=name):
+                        result = module.npm_registry_check(name, cwd=root)
+                        self.assertEqual(result["registry"], "npmjs.org")
+                        self.assertIn("ENOTCACHED", result["stderr"])
+                        self.assertIn("https://registry.npmjs.org/", result["stderr"])
+                        self.assertNotIn("mirror.example.invalid", result["stderr"])
 
     def test_unnamed_npm_projects_and_cargo_workspaces_remain_optional(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
