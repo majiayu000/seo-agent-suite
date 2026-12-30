@@ -1084,7 +1084,9 @@ def npm_query_versions(manifests: list[dict], explicit_names: list[str]) -> dict
             continue
         config = item.get("publishConfig")
         registry = config.get("registry") if isinstance(config, dict) else None
-        if item.get("private", False) is False and uses_public_npm_registry(registry):
+        access = config.get("access") if isinstance(config, dict) else None
+        if (item.get("private", False) is False and access in (None, "public")
+                and uses_public_npm_registry(registry)):
             public.setdefault(name, []).append(item.get("version"))
         elif name in explicit_names:
             explicit_only.setdefault(name, []).append(item.get("version"))
