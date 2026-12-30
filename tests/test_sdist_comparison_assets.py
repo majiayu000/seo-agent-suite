@@ -21,7 +21,7 @@ class ComparisonSdistTests(unittest.TestCase):
         skills = sorted((ROOT / "skills").glob("*/SKILL.md"))
         self.assertEqual(len(skills), 4)
         inputs.extend(skills)
-        inputs.append(ROOT / ".codex-plugin/plugin.json")
+        inputs.extend((ROOT / ".codex-plugin/plugin.json", ROOT / ".agents/plugins/marketplace.json"))
         # The archived README and installed skill instructions point to these
         # guides; the optional browser runbook also invokes its fixture script.
         inputs.extend((ROOT / "references").glob("*.md"))
