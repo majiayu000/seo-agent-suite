@@ -118,12 +118,20 @@ def compare_reports(before: bytes, after: bytes) -> dict:
     gate is applied. Both entire reports must be eligible before any lifecycle
     result is emitted. Digests identify supplied bytes, not trusted provenance.
     """
+    return _compare_inputs({"before": before, "after": after}, {})
+
+
+def _compare_inputs(inputs, read_errors):
+    """Admit both sides independently, including bounded CLI read failures."""
     result = _result()
     reports = {}
-    for side, data in (("before", before), ("after", after)):
+    for side in ("before", "after"):
+        data = inputs.get(side)
         if type(data) is bytes and len(data) <= MAX_INPUT_BYTES:
             result["inputs"][side]["sha256"] = hashlib.sha256(data).hexdigest()
         try:
+            if side in read_errors:
+                raise InvalidInput(read_errors[side])
             reports[side] = _parse(data)
         except InvalidInput as exc:
             result["status"] = "invalid_input"

@@ -320,6 +320,36 @@ class CompareCliTests(unittest.TestCase):
                     self.assertIsNone(result["counts"])
                     self.assertEqual(result["changes"], [])
 
+    def test_read_errors_do_not_hide_the_other_input(self):
+        good = ROOT / "tests/fixtures/comparison_metadata/example-complete.comparison.json"
+        malformed = Path(__file__)
+        missing = good.with_name("missing-comparison-fixture.json")
+        rejected_paths = [("-", "stdin_not_supported"), (missing, "unreadable_file")]
+        if os.name == "posix":  # Windows can reject opening a directory before fstat.
+            rejected_paths.append((ROOT, "expected_regular_file"))
+        for rejected, reason in rejected_paths:
+            for other in (good, malformed):
+                for failed_side in ("before", "after"):
+                    with self.subTest(rejected=rejected, other=other, failed_side=failed_side):
+                        paths = (rejected, other) if failed_side == "before" else (other, rejected)
+                        code, result = self.invoke(*paths)
+                        other_side = "after" if failed_side == "before" else "before"
+                        reasons = {failed_side: reason}
+                        if other == malformed:
+                            reasons[other_side] = "invalid_json"
+                        self.assertEqual((code, result["status"], result["counts"], result["changes"]),
+                                         (2, "invalid_input", None, []))
+                        self.assertEqual(result["reasons"], [
+                            {"input": side, "code": reasons[side]}
+                            for side in ("before", "after") if side in reasons])
+                        self.assertIsNone(result["inputs"][failed_side]["sha256"])
+                        self.assertEqual(result["inputs"][other_side]["sha256"],
+                                         hashlib.sha256(other.read_bytes()).hexdigest())
+        code, result = self.invoke("-", missing)
+        self.assertEqual(code, 2)
+        self.assertEqual(result["reasons"], [{"input": "before", "code": "stdin_not_supported"},
+                                             {"input": "after", "code": "unreadable_file"}])
+
     def test_cli_bounded_read_size(self):
         with tempfile.TemporaryDirectory() as root:
             path = Path(root) / "a.json"
