@@ -306,10 +306,29 @@ Disallow:
         self.assertIsNone(evidence["well_formed"])
         self.assertFalse(evidence["expected_namespace"])
 
-    def test_malformed_html_base_is_reported_without_crashing(self):
-        result = self.audit_html('<head><base href="http://[bad/"><link rel="canonical" href="article"></head>')
-        self.assertIsNone(result["canonicals"][0]["resolved_url"])
-        self.assertIn("resolution_error", result["canonicals"][0])
+    def test_malformed_html_base_falls_back_without_invalidating_the_link(self):
+        for base in ("http://[bad/", "https://example.com:bad/", "https://example.com:65536/"):
+            with self.subTest(base=base):
+                result = self.audit_html(
+                    f'<head><base href="{base}"><link rel="canonical" href="page">'
+                    '<link rel="alternate" hreflang="fr" href="https://fr.example.com/article"></head>'
+                )
+                canonical, alternate = result["canonicals"][0], result["hreflang"][0]
+                self.assertEqual(canonical["resolved_url"], "https://example.com/docs/page")
+                self.assertEqual(alternate["resolved_url"], "https://fr.example.com/article")
+                self.assertIn("base_resolution_error", canonical)
+                self.assertNotIn("resolution_error", canonical)
+                self.assertEqual(result["assessment"]["canonical"]["status"], "self")
+                self.assertEqual(self.run_cli(result, "--json", "--fail-on", "error")[0], 0)
+
+    def test_invalid_link_is_still_invalid_after_base_fallback(self):
+        result = self.audit_html('<base href="http://[bad/"><link rel="canonical" href="http://[broken/">')
+        canonical = result["canonicals"][0]
+        self.assertIsNone(canonical["resolved_url"])
+        self.assertIn("resolution_error", canonical)
+        self.assertIn("base_resolution_error", canonical)
+        self.assertEqual(result["assessment"]["canonical"]["status"], "invalid")
+        self.assertEqual(self.run_cli(result, "--json", "--fail-on", "error")[0], 1)
 
     def test_canonical_credentials_are_redacted_in_both_outputs(self):
         result = self.audit_html('<head><link rel="canonical" href="https://user:secret@example.com/article"></head>')

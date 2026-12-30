@@ -64,7 +64,8 @@ def composed_checkout():
             entry, = json.loads((fixture_dir / filename).read_text())
             if hashlib.sha256((root / entry["path"]).read_bytes()).hexdigest() == entry["after_sha256"]:
                 apply_body_fixture(root, reverse=True, filename=filename)
-        for filename in ("html-ignored-base-schemes.json", "sitemap-location-authority.json", "crawl-resource-media-essence.json", "html-authority-dot-segments.json", "sitemap-fallback-path-parameters.json", "sitemap-fallback-path-segments.json", "sitemap-source-bytes-site.json", "robots-html-doctype.json", "html-empty-query.json", "xhtml-json-ld-text.json", "textarea-metadata.json", "bodyless-response-capture.json", "html-link-path-segments.json", "json-ld-value-object-evidence.json",
+        for filename in ("html-invalid-base-fallback.json",
+                         "html-ignored-base-schemes.json", "sitemap-location-authority.json", "crawl-resource-media-essence.json", "html-authority-dot-segments.json", "sitemap-fallback-path-parameters.json", "sitemap-fallback-path-segments.json", "sitemap-source-bytes-site.json", "robots-html-doctype.json", "html-empty-query.json", "xhtml-json-ld-text.json", "textarea-metadata.json", "bodyless-response-capture.json", "html-link-path-segments.json", "json-ld-value-object-evidence.json",
                          "sitemap-xml-boundaries.json", "robots-physical-line-endings.json", "html-link-url-padding.json", "json-ld-context-evidence.json", "robots-leading-bom.json", "truncated-robots-sitemap-line.json", "robots-comment-html-sniff.json", "body-robots-meta.json", "google-canonical-qualifiers.json",
                          "html-attribute-precedence.json",
                          "canonical-link-relations.json",
