@@ -367,6 +367,25 @@ def findings_from_repo_baseline(evidence: Mapping[str, Any]) -> list[dict[str, A
 
 
 def enrich_site_result(result: MutableMapping[str, Any], *, retest_target_exact: bool = True) -> dict[str, Any]:
+    """Enrich a raw capture or preserve an already enriched site's evidence."""
+    target = result.get("target")
+    if (result.get("schema_version") == SCHEMA_VERSION and isinstance(target, Mapping)
+            and target.get("kind") == "site" and isinstance(result.get("tool_version"), str)
+            and result.get("status") in ("ok", "partial", "error") and isinstance(result.get("findings"), list)
+            and all(isinstance(row, Mapping) and "id" in row for row in result["findings"])):
+        # Stored severities and evidence pointers are already in envelope format.
+        # Reinterpreting them as raw collector diagnostics loses their meaning.
+        out = dict(result)
+        if not retest_target_exact:
+            findings = []
+            for row in result["findings"]:
+                action = row.get("action") if isinstance(row, Mapping) else None
+                if isinstance(action, Mapping) and "retest" in action:
+                    row = {**row, "action": _site_retest_action(str(action.get("summary") or ""), None, result)}
+                findings.append(row)
+            out["findings"] = findings
+        return out
+
     findings = findings_from_site_audit(result, retest_target_exact=retest_target_exact)
     for item in result.get("findings") or []:
         if isinstance(item, Mapping) and "code" in item:
