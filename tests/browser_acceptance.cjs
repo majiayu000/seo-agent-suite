@@ -38,13 +38,15 @@ async function main() {
       route === '/bad/en' ? `<link rel="alternate" hreflang="en" href="${origin}/bad/en"><link rel="alternate" hreflang="zh" href="${origin}/bad/zh">` :
       route === '/bad/zh' ? `<link rel="alternate" hreflang="zh" href="${origin}/bad/zh">` :
       route.startsWith('/wrong/') ? `<link rel="alternate" hreflang="en" href="${origin}/wrong/en"><link rel="alternate" hreflang="en" href="${origin}/wrong/zh"><link rel="help" hreflang="zh" href="${origin}/wrong/zh">` : '';
+    const baseTag = route === '/linked' ? '<base href="/spa/"><base href="/ignored/">' : '';
+    const canonicalHref = route === '/linked' ? 'deep' : origin + route;
     const primary = route === '/mobile-gap' && /Mobile/.test(req.headers['user-agent']) ? '' : 'Primary task instructions';
-    const links = route === '/' ? ['/linked', '/spa/deep', '/en', '/zh'] : route === '/en' ? ['/zh'] : route === '/zh' ? ['/en'] : [];
+    const links = route === '/' ? ['/linked', '/spa/deep', '/en', '/zh'] : route === '/linked' ? ['deep'] : route === '/en' ? ['/zh'] : route === '/zh' ? ['/en'] : [];
     const media = route === '/' ? `<img src="/image.svg" alt="Blue diagram" width="32" height="32"><img src="/image.svg" alt="" width="32" height="32"><figure><video controls preload="metadata" poster="/image.svg"><source src="/video.webm" type="video/webm"></video><figcaption>Fixture video demonstration</figcaption></figure>` : '';
     const videoSchema = route === '/' ? `<script type="application/ld+json">${JSON.stringify({ '@context': 'https://schema.org', '@type': 'VideoObject', name: 'Fixture video demonstration', contentUrl: origin + '/video.webm', thumbnailUrl: origin + '/image.svg', uploadDate: '2026-10-05', duration: 'PT1S' })}</script>` : '';
     const script = route === '/spa/deep' ? `<script>document.querySelector('main').innerHTML='<h1>Deep route</h1><p>Rendered primary task</p><a href="/linked">Next</a>';document.title='Rendered deep route';const s=document.createElement('script');s.type='application/ld+json';s.textContent=JSON.stringify({'@context':'https://schema.org','@type':'WebPage'});document.head.append(s);document.body.dataset.ready='true';</script>` : `<script>document.body.dataset.ready='true';</script>`;
     res.writeHead(missing ? 404 : 200, { 'Content-Type': 'text/html; charset=utf-8' });
-    res.end(`<!doctype html><html lang="${route.endsWith('/zh') ? 'zh' : 'en'}"><head><title>${missing ? 'Not found' : 'Fixture page'}</title><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="index,follow"><link rel="canonical" href="${origin}${route}">${alternates}${videoSchema}</head><body><main>${route === '/spa/deep' ? '' : `<h1>${missing ? 'Not found' : 'Fixture page'}</h1><p>${missing ? 'No such page' : primary}</p>`}${links.map(p => `<a href="${p}">${p}</a>`).join('')}${media}</main>${script}</body></html>`);
+    res.end(`<!doctype html><html lang="${route.endsWith('/zh') ? 'zh' : 'en'}"><head><title>${missing ? 'Not found' : 'Fixture page'}</title><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="index,follow">${baseTag}<link rel="canonical" href="${canonicalHref}">${alternates}${videoSchema}</head><body><main>${route === '/spa/deep' ? '' : `<h1>${missing ? 'Not found' : 'Fixture page'}</h1><p>${missing ? 'No such page' : primary}</p>`}${links.map(p => `<a href="${p}">${p}</a>`).join('')}${media}</main>${script}</body></html>`);
   });
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   origin = `http://127.0.0.1:${server.address().port}`;
@@ -73,13 +75,27 @@ async function main() {
           const main = doc.querySelector('main, [role="main"], #content') || doc.body;
           const jsonLd = [...doc.querySelectorAll('script[type="application/ld+json"]')].map(n => n.textContent);
           main.querySelectorAll('script,style').forEach(n => n.remove());
-          const resolve = value => new URL(value, base).href;
+          // Resolve source attributes against the first declared base and the
+          // response URL, independently of later DOM or history changes.
+          let documentBase = base;
+          const declared = doc.querySelector('base[href]');
+          if (declared) {
+            try {
+              const candidate = new URL(declared.getAttribute('href'), base);
+              if (!['data:', 'javascript:'].includes(candidate.protocol)) documentBase = candidate.href;
+            } catch { /* An invalid first base leaves the fallback in force. */ }
+          }
+          const resolve = value => {
+            if (value === null) return '';
+            try { return new URL(value, documentBase).href; }
+            catch { return value; } // Match the DOM href getter's unparsed value.
+          };
           return { title: doc.title, main_text: main.textContent.replace(/\s+/g, ' ').trim(),
             links: [...main.querySelectorAll('a[href]')].map(n => resolve(n.getAttribute('href'))),
             canonicals: [...doc.querySelectorAll('link[rel="canonical"]')].map(n => resolve(n.getAttribute('href'))),
             robots: [...doc.querySelectorAll('meta[name="robots"]')].map(n => n.content),
             json_ld: jsonLd };
-        }, { html: raw, base: page.url() });
+        }, { html: raw, base: response.url() });
         await fs.writeFile(path.join(output, `${name}.raw.html`), raw);
         await fs.writeFile(path.join(output, `${name}.rendered.html`), rendered);
         return { url: page.url(), http_status: response.status(), wait_condition: wait, failed_resources: failures,
@@ -101,6 +117,11 @@ async function main() {
     const captures = {};
     for (const route of [...inventory, '/does-not-exist', '/mobile-gap', '/bad/en', '/bad/zh', '/wrong/en', '/wrong/zh']) {
       captures[route] = await capture(desktop, origin + route, `fixture-${route.replaceAll('/', '_') || 'root'}`);
+    }
+    // Unchanged relative links and canonicals must not look JavaScript-generated.
+    for (const field of ['links', 'canonicals']) {
+      assert.deepEqual(captures['/linked'].raw_snapshot[field], [origin + '/spa/deep']);
+      assert.deepEqual(captures['/linked'][field], captures['/linked'].raw_snapshot[field]);
     }
     const deep = captures['/spa/deep'];
     assert.equal(deep.http_status, 200);
