@@ -182,44 +182,36 @@ class _ComparisonOutputError(Exception):
 
 def cmd_compare(args: argparse.Namespace) -> int:
     """Read exactly two regular files; never invoke a collector or provider."""
-    import hashlib
     import os
     import stat
 
     from seo_agent_suite.compare import (
-        EXIT_CODES, MAX_INPUT_BYTES, compare_reports, invalid_input_result,
+        EXIT_CODES, MAX_INPUT_BYTES, _compare_inputs,
     )
 
-    inputs = []
-    result = None
+    inputs = {}
+    read_errors = {}
     for side in ("before", "after"):
         fd = None
         try:
             path = getattr(args, side)
             if path == "-":
-                result = invalid_input_result(side, "stdin_not_supported")
-                break
+                read_errors[side] = "stdin_not_supported"
+                continue
             fd = os.open(path, os.O_RDONLY | getattr(os, "O_NONBLOCK", 0))
             if not stat.S_ISREG(os.fstat(fd).st_mode):
-                result = invalid_input_result(side, "expected_regular_file")
-                break
+                read_errors[side] = "expected_regular_file"
+                continue
             with os.fdopen(fd, "rb") as stream:
                 fd = None
                 data = stream.read(MAX_INPUT_BYTES + 1)
-            inputs.append(data)
+            inputs[side] = data
         except (OSError, ValueError):
-            result = invalid_input_result(side, "unreadable_file")
-            break
+            read_errors[side] = "unreadable_file"
         finally:
             if fd is not None:
                 os.close(fd)
-    if result is None:
-        result = compare_reports(*inputs)
-    else:
-        # A later read failure does not invalidate bytes already collected.
-        for side, data in zip(("before", "after"), inputs):
-            if len(data) <= MAX_INPUT_BYTES:
-                result["inputs"][side]["sha256"] = hashlib.sha256(data).hexdigest()
+    result = _compare_inputs(inputs, read_errors)
     if sys.stdout is None or getattr(sys.stdout, "closed", False):
         raise _ComparisonOutputError
     # Buffered destinations may report their first error only on flush.
