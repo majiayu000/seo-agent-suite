@@ -364,6 +364,36 @@
             "uniqueItems": true
           }
         },
+        "oneOf": [
+          {
+            "properties": {
+              "outcome": { "const": "pass" },
+              "completion": { "const": "complete" },
+              "reason": { "const": "observed_present" }
+            }
+          },
+          {
+            "properties": {
+              "outcome": { "const": "fail" },
+              "completion": { "const": "complete" },
+              "reason": { "const": "confirmed_absent" }
+            }
+          },
+          {
+            "properties": {
+              "outcome": { "const": "skip" },
+              "completion": { "const": "not_applicable" },
+              "reason": { "const": "non_html" }
+            }
+          },
+          {
+            "properties": {
+              "outcome": { "const": "unknown" },
+              "completion": { "const": "incomplete" },
+              "reason": { "not": { "enum": ["observed_present", "confirmed_absent", "non_html"] } }
+            }
+          }
+        ],
         "required": [
           "rule_id",
           "subject_id",
