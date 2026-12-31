@@ -11,6 +11,7 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[1]
+EXPECTED_SKILLS = {"github-repo-seo", "technical-seo-audit", "seo-content-geo", "seo-data-sources"}
 
 
 def fail(message: str) -> None:
@@ -58,8 +59,10 @@ def main() -> int:
         fail("plugin skills path must be ./skills/")
 
     skills = sorted((ROOT / "skills").glob("*/SKILL.md"))
-    if len(skills) != 4:
-        fail(f"expected 4 skills, found {len(skills)}")
+    names = {skill.parent.name for skill in skills}
+    if names != EXPECTED_SKILLS:
+        missing, unexpected = sorted(EXPECTED_SKILLS - names), sorted(names - EXPECTED_SKILLS)
+        fail(f"skill inventory mismatch: missing={missing}, unexpected={unexpected}")
     for skill in skills:
         data = parse_frontmatter(skill)
         name = data.get("name")
