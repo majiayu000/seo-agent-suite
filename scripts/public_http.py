@@ -819,15 +819,18 @@ def robots_path_allowed(robots_body: str, path: str, *, user_agent: str = USER_A
             current_rules.append((value, key == "allow"))
     flush()
 
-    matched_rules: list[tuple[str, bool]] | None = None
-    starred: list[tuple[str, bool]] | None = None
-    for uas, rules in groups:
-        if token in uas or any(token.startswith(ua) for ua in uas if ua != "*"):
-            matched_rules = rules
-            break
-        if "*" in uas:
-            starred = rules
-    rules = matched_rules if matched_rules is not None else (starred or [])
+    rules: list[tuple[str, bool]] = []
+    best_agent = -1
+    for uas, entries in groups:
+        # Combine equally specific groups; use wildcard groups only as fallback.
+        specificity = max((len(ua) for ua in uas if ua and ua != "*" and token.startswith(ua)),
+                          default=0 if "*" in uas else -1)
+        if specificity < 0 or specificity < best_agent:
+            continue
+        if specificity > best_agent:
+            rules.clear()
+            best_agent = specificity
+        rules.extend(entries)
     best: tuple[int, bool] | None = None  # (prefix_len, allowed)
     for rule_path, allowed in rules:
         if rule_path == "":
@@ -840,7 +843,7 @@ def robots_path_allowed(robots_body: str, path: str, *, user_agent: str = USER_A
             candidate = (len(rule_path), allowed)
         else:
             continue
-        if best is None or candidate[0] > best[0]:
+        if best is None or candidate > best:
             best = candidate
     return True if best is None else best[1]
 
