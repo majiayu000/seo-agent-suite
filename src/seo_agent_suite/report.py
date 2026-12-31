@@ -366,7 +366,51 @@ def findings_from_repo_baseline(evidence: Mapping[str, Any]) -> list[dict[str, A
     return findings
 
 
+def _is_enriched_site_result(result: Mapping[str, Any]) -> bool:
+    target = result.get("target")
+    findings = result.get("findings")
+    finding_fields = {"id", "severity", "confidence", "surface", "status", "detail", "evidence"}
+    if not (result.get("schema_version") == SCHEMA_VERSION and isinstance(target, Mapping)
+            and target.get("kind") == "site" and isinstance(target.get("id"), str)
+            and target["id"] == str(result.get("url") or "")
+            and isinstance(result.get("tool_version"), str) and result["tool_version"]
+            and result.get("status") in ("ok", "partial", "error") and isinstance(findings, list)
+            and all(isinstance(row, Mapping) and finding_fields <= row.keys()
+                    and isinstance(row["id"], str) and row["id"] for row in findings)):
+        return False
+
+    page = result.get("page")
+    page_status = page.get("status") if isinstance(page, Mapping) else None
+    if page_status != "ok" and result["status"] != "error":
+        return False
+    if page_status == "error":
+        # This finding is mandatory for an observed fetch failure. Partial
+        # envelope headers must not mask the failure with an empty inventory.
+        return any(row["id"] == "site.fetch.failed" and row["status"] == "error" for row in findings)
+    capture = result.get("capture")
+    # An empty normalized inventory is genuine for raw responses or an
+    # unavailable page, but raw HTML still needs its metadata checks.
+    return bool(findings) or page_status == "unavailable" or (
+        isinstance(capture, Mapping) and capture.get("scope") == "raw_response"
+    )
+
+
 def enrich_site_result(result: MutableMapping[str, Any], *, retest_target_exact: bool = True) -> dict[str, Any]:
+    """Enrich a raw capture or preserve an already enriched site's evidence."""
+    if _is_enriched_site_result(result):
+        # Stored severities and evidence pointers are already in envelope format.
+        # Reinterpreting them as raw collector diagnostics loses their meaning.
+        out = dict(result)
+        if not retest_target_exact:
+            findings = []
+            for row in result["findings"]:
+                action = row.get("action") if isinstance(row, Mapping) else None
+                if isinstance(action, Mapping) and "retest" in action:
+                    row = {**row, "action": _site_retest_action(str(action.get("summary") or ""), None, result)}
+                findings.append(row)
+            out["findings"] = findings
+        return out
+
     findings = findings_from_site_audit(result, retest_target_exact=retest_target_exact)
     for item in result.get("findings") or []:
         if isinstance(item, Mapping) and "code" in item:
