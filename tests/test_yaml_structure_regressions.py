@@ -19,6 +19,19 @@ class DiscoverabilityStructureTests(unittest.TestCase):
             path.write_text(text, encoding="utf-8")
             return repo.parse_shipwise_discoverability(path)
 
+    def test_reserved_plain_starts_require_quoting(self):
+        for token in ("@scope/package", "`command`"):
+            for prefix in ("", "!!str ", "&label "):
+                for sequence in (False, True):
+                    with self.subTest(token=token, prefix=prefix, sequence=sequence):
+                        with self.assertRaisesRegex(ValueError, "reserved YAML indicator"):
+                            repo.parse_scalar(prefix + token, sequence_item=sequence)
+                        for quote in ("'", '"'):
+                            self.assertEqual(repo.parse_scalar(prefix + quote + token + quote,
+                                                               sequence_item=sequence), token)
+                        self.assertEqual(repo.parse_scalar("before" + token, sequence_item=sequence),
+                                         "before" + token)
+
     def test_nested_fields_are_not_promoted_to_direct_fields(self):
         for indentation in ("   ", "    ", "      ", "  \t"):
             with self.subTest(indentation=repr(indentation)):
