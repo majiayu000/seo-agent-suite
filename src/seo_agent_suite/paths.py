@@ -45,13 +45,16 @@ def suite_root() -> Path:
 
 
 def scripts_dir() -> Path:
-    spec = importlib.util.find_spec("seo_agent_suite.collectors")
-    if spec is not None and spec.submodule_search_locations:
-        return Path(next(iter(spec.submodule_search_locations)))
+    package = package_dir()
+    # An active editable finder may point at some other checkout's scripts.
+    # Only a bundle alongside this package or this checkout's scripts is ours.
+    bundled = package / "collectors"
+    if bundled.is_dir():
+        return bundled
     root = suite_root()
     path = root / "scripts"
     # A top-level scripts package in site-packages is not our collector bundle.
-    if _is_installed_package(package_dir()) or not path.is_dir():
+    if _is_installed_package(package) or not path.is_dir():
         raise FileNotFoundError(
             f"SEO Agent Suite scripts/ not found under {root}. "
             "Run from a source checkout or install the package editable "
