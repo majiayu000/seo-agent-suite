@@ -35,6 +35,15 @@ jobs:
       - name: Test script behavior
         run: python3 -m unittest discover -s tests -p 'test_*.py'
 
+      # Keep the core matrix dependency-free; exercise the optional registration
+      # separately so a green check cannot consist only of a skipped SDK test.
+      - name: Test registered MCP tools with the optional SDK
+        if: matrix.python == '3.12'
+        run: |
+          python3 -m pip install -e '.[mcp]'
+          python3 -c 'from mcp.server.fastmcp import FastMCP'
+          python3 -m unittest discover -v -s tests -p 'test_mcp_extra_compatibility.py'
+
   browser:
     runs-on: ubuntu-24.04
     steps:
