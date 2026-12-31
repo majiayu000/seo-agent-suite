@@ -1,7 +1,7 @@
 # SEO Agent Suite
 
 [![Check](https://github.com/majiayu000/seo-agent-suite/actions/workflows/check.yml/badge.svg)](https://github.com/majiayu000/seo-agent-suite/actions/workflows/check.yml)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://github.com/majiayu000/seo-agent-suite/blob/main/LICENSE)
 
 Evidence-backed SEO and discoverability audits for **agents** — Codex skills, Cursor / Claude Code workflows, a `seo-agent` CLI, and an optional MCP server.
 
@@ -156,9 +156,9 @@ Resources are excluded with unknown coverage even when legacy sitemap
 discovery says complete. Repository reports and old reports without metadata
 are incomparable; enriching an old report does not retrofit the block.
 
-See [the metadata contract](references/comparison-metadata.md) and
-the block-only JSON schemas for [current revision 2](references/comparison-metadata-v2.schema.json)
-and [historical revision 1](references/comparison-metadata.schema.json). Different
+See [the metadata contract](https://github.com/majiayu000/seo-agent-suite/blob/main/references/comparison-metadata.md) and
+the block-only JSON schemas for [current revision 2](https://github.com/majiayu000/seo-agent-suite/blob/main/references/comparison-metadata-v2.schema.json)
+and [historical revision 1](https://github.com/majiayu000/seo-agent-suite/blob/main/references/comparison-metadata.schema.json). Different
 revisions cannot be compared: fixing a parser is not a change to the page. The
 dependency-free `validate_site_comparison_metadata(report)` checks containing
 evidence and contract consistency beyond schema shape. Original invocation
@@ -183,7 +183,7 @@ duplicate keys and nonfinite numbers are rejected. Exit 0 means comparable
 regardless of severity, 1 means incomparable, and 2 means malformed/unreadable
 or over-budget input. Exit 3 means the output could not be written to stdout;
 discard any partial result. No network, providers, history database, new MCP tool,
-or file writes. See [input, API and output details](references/offline-comparison.md).
+or file writes. See [input, API and output details](https://github.com/majiayu000/seo-agent-suite/blob/main/references/offline-comparison.md).
 
 ### Optional MCP
 
@@ -264,8 +264,8 @@ sitemap validation remain unknown.
 | Review a repository before launch | `seo-agent repo-baseline --root /absolute/repo/path --json` | `findings`, `readmes`, `community_files`, manifests and collected GitHub metadata |
 | Check a Shipwise launch record (optional) | Add `--project-yaml /absolute/path/project.yaml` | `shipwise.checks`, `errors` and the record's proof fields |
 | Check a public page | `seo-agent site-meta https://your-public-site.example/ --json` | `findings`, `checks`, canonical, title, description and crawl-resource responses |
-| Decide what content to write | [seo-content-geo](skills/seo-content-geo/SKILL.md) | Task intent, current source evidence, target page and unanswered questions |
-| Establish demand or indexing | [seo-data-sources](skills/seo-data-sources/SKILL.md) | Authorized provider access and the claim each source can support |
+| Decide what content to write | [seo-content-geo](https://github.com/majiayu000/seo-agent-suite/blob/main/skills/seo-content-geo/SKILL.md) | Task intent, current source evidence, target page and unanswered questions |
+| Establish demand or indexing | [seo-data-sources](https://github.com/majiayu000/seo-agent-suite/blob/main/skills/seo-data-sources/SKILL.md) | Authorized provider access and the claim each source can support |
 
 `seo-agent` locates the suite root automatically. Legacy scripts should still be
 run from this repository's checkout (or via `pip install -e .`). Save a report
@@ -444,14 +444,14 @@ For a content review, specify a real target page and ask for one or two primary
 user tasks, related questions, source URLs and confidence labels. Use
 [Shipwise's discoverability guide](https://github.com/majiayu000/shipwise/blob/main/docs/DISCOVERABILITY.md)
 to connect those findings to the launch record and
-[the report template](references/report-template.md) to keep evidence reviewable.
+[the report template](https://github.com/majiayu000/seo-agent-suite/blob/main/references/report-template.md) to keep evidence reviewable.
 
 ## Skills
 
-- [github-repo-seo](skills/github-repo-seo/SKILL.md): GitHub repository, README, package registry, docs site, and Search Console boundary checks.
-- [technical-seo-audit](skills/technical-seo-audit/SKILL.md): Crawlability, metadata, canonical, robots, sitemap, structured data, and page health checks.
-- [seo-content-geo](skills/seo-content-geo/SKILL.md): Keyword mapping, content briefs, GEO/AEO readiness, and AI citation-oriented content review.
-- [seo-data-sources](skills/seo-data-sources/SKILL.md): Provider selection and evidence boundaries for local scripts, Firecrawl, Google Search Console, PageSpeed/CrUX, DataForSEO, SE Ranking, and Ahrefs.
+- [github-repo-seo](https://github.com/majiayu000/seo-agent-suite/blob/main/skills/github-repo-seo/SKILL.md): GitHub repository, README, package registry, docs site, and Search Console boundary checks.
+- [technical-seo-audit](https://github.com/majiayu000/seo-agent-suite/blob/main/skills/technical-seo-audit/SKILL.md): Crawlability, metadata, canonical, robots, sitemap, structured data, and page health checks.
+- [seo-content-geo](https://github.com/majiayu000/seo-agent-suite/blob/main/skills/seo-content-geo/SKILL.md): Keyword mapping, content briefs, GEO/AEO readiness, and AI citation-oriented content review.
+- [seo-data-sources](https://github.com/majiayu000/seo-agent-suite/blob/main/skills/seo-data-sources/SKILL.md): Provider selection and evidence boundaries for local scripts, Firecrawl, Google Search Console, PageSpeed/CrUX, DataForSEO, SE Ranking, and Ahrefs.
 
 ## CLI and scripts
 
@@ -494,7 +494,7 @@ fields neither fetch media nor predict a social platform's rendered preview.
 
 ## Validation
 
-See the [acceptance status](references/acceptance-status.md) for completed
+See the [acceptance status](https://github.com/majiayu000/seo-agent-suite/blob/main/references/acceptance-status.md) for completed
 plugin, browser and public-site checks, and the remaining account-data blockers.
 
 ```bash
@@ -506,7 +506,7 @@ python3 -m unittest discover -s tests -p 'test_*.py'
 
 ## Release Notes
 
-See [CHANGELOG.md](CHANGELOG.md).
+See [CHANGELOG.md](https://github.com/majiayu000/seo-agent-suite/blob/main/CHANGELOG.md).
 
 ## Boundaries
 
@@ -521,5 +521,5 @@ See [CHANGELOG.md](CHANGELOG.md).
 
 Use [GitHub issues](https://github.com/majiayu000/seo-agent-suite/issues) for
 reproducible audit failures, with redacted input and the relevant report fields.
-See [LICENSE](LICENSE) for the MIT terms and [CHANGELOG.md](CHANGELOG.md) for
+See [LICENSE](https://github.com/majiayu000/seo-agent-suite/blob/main/LICENSE) for the MIT terms and [CHANGELOG.md](https://github.com/majiayu000/seo-agent-suite/blob/main/CHANGELOG.md) for
 version history.
