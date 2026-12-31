@@ -6,6 +6,7 @@ loads source, fetches a URL, reads a file, or mutates the containing report.
 """
 from __future__ import annotations
 
+import re
 from urllib.parse import urlsplit
 
 from seo_agent_suite import SCHEMA_VERSION, __version__
@@ -18,6 +19,7 @@ RULES = (
     ("site.meta.title", "has_title"),
 )
 _MISSING = object()
+_MEDIA_TOKEN = re.compile(r"[!#$%&'*+.^_`|~A-Za-z0-9-]+")
 
 
 def _mapping(value):
@@ -124,15 +126,19 @@ def _capture_state(report):
     encoding = page.get("content_encoding", _MISSING)
     if not isinstance(media, str):
         media = ""
-    media = media.split(";", 1)[0].strip().lower()
+    media = media.split(";", 1)[0].strip(" \t")
     if encoding is _MISSING or (encoding is not None and not isinstance(encoding, str)):
         return "missing_capture_evidence", False
     encoded = (encoding or "").strip().lower() not in {"", "identity"}
-    if encoded or media in {"application/gzip", "application/x-gzip", "application/zip"}:
+    if encoded or media.lower() in {"application/gzip", "application/x-gzip", "application/zip"}:
         return "unsupported_encoding", False
-    if not media:
+    # Content-Type identifies one concrete media type. Invalid or wildcard
+    # essences do not establish either HTML applicability or a non-HTML skip.
+    major, _, minor = media.partition("/")
+    if (not _MEDIA_TOKEN.fullmatch(major) or not _MEDIA_TOKEN.fullmatch(minor)
+            or "*" in (major, minor)):
         return "unknown_media_type", False
-    if media not in {"text/html", "application/xhtml+xml"}:
+    if media.lower() not in {"text/html", "application/xhtml+xml"}:
         return "non_html", False
     complete_flags = (type(capture.get("body_truncated")) is bool
                       and type(page.get("body_truncated")) is bool
