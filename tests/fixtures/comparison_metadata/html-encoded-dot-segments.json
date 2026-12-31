@@ -1,0 +1,58 @@
+[
+  {
+    "path": "scripts/site_meta_audit.py",
+    "before_sha256": "3dcc889b512dbf84efb5e811b3784f4630ae0c280c7e361985dfbb52e0c1ffa0",
+    "after_sha256": "7ae4be629f305b3a9fad585e11c5b5f8ae0b0e28a81fb1442e38f8735fad4f23",
+    "hunks": [
+      {
+        "before_start": 335,
+        "after_start": 335,
+        "before": [],
+        "after": [
+          "def _html_dot_spelling(value: str, fallback_scheme: str) -> str:\n",
+          "    \"\"\"Recognize only whole HTTP(S) dot segments, never other escaped bytes.\"\"\"\n",
+          "    if \"%2e\" not in value.lower():\n",
+          "        return value\n",
+          "    parsed = urllib.parse.urlsplit(value)\n",
+          "    if (parsed.scheme or fallback_scheme) not in {\"http\", \"https\"}:\n",
+          "        return value\n",
+          "    parts = parsed.path.split(\"/\")\n",
+          "    for i, part in enumerate(parts):\n",
+          "        dotted = part.lower().replace(\"%2e\", \".\")\n",
+          "        if dotted in {\".\", \"..\"}:\n",
+          "            parts[i] = dotted\n",
+          "    path = \"/\".join(parts)\n",
+          "    if path == parsed.path:\n",
+          "        return value\n",
+          "    # urlunsplit alone drops explicit empty query/fragment delimiters.\n",
+          "    suffix = re.search(r\"[?#].*\", value, re.DOTALL)\n",
+          "    return urllib.parse.urlunsplit((parsed.scheme, parsed.netloc, path, \"\", \"\")) + (suffix[0] if suffix else \"\")\n",
+          "\n",
+          "\n"
+        ]
+      },
+      {
+        "before_start": 337,
+        "after_start": 357,
+        "before": [],
+        "after": [
+          "    if \"%2e\" in base_url.lower():\n",
+          "        normalized = _html_dot_spelling(base_url, \"\")\n",
+          "        if normalized != base_url:\n",
+          "            base_url = _join_html_path(\"\", normalized)\n",
+          "    if \"%2e\" in reference.lower():\n",
+          "        reference = _html_dot_spelling(reference, urllib.parse.urlsplit(base_url).scheme)\n"
+        ]
+      },
+      {
+        "before_start": 707,
+        "after_start": 733,
+        "before": [],
+        "after": [
+          "    if \"%2e\" in url.lower():\n",
+          "        url = resolve_html_link(\"\", url)\n"
+        ]
+      }
+    ]
+  }
+]

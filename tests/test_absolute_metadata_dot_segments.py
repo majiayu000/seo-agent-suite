@@ -37,3 +37,25 @@ class AbsoluteMetadataDotSegmentTests(unittest.TestCase):
                 row, = r["hreflang"]
                 self.assertEqual(row["href"], uri)
                 self.assertEqual(row["resolved_url"], expected)
+
+    def test_encoded_dot_canonical_does_not_conflict_with_self(self):
+        for token in ("%2e%2E", ".%2e", "%2E."):
+            href = "//example.com/staging/" + token + "/docs/"
+            with self.subTest(token=token):
+                r = self.report('<link rel="canonical" href="' + href + '"><link rel="canonical" href="/docs/">')
+                self.assertEqual(r["canonicals"][0]["href"], href)
+                self.assertEqual(r["assessment"]["canonical"]["targets"], [URL])
+                self.assertEqual(r["assessment"]["canonical"]["status"], "self")
+
+    def test_encoded_dot_base_and_link_preserve_unrelated_escapes(self):
+        base = '<base href="/one/%2E%2e/dir//">'
+        for href, target in [
+            ("sub/%2e/../leaf?", "https://example.com/dir//leaf?"),
+            ("sub/.%2E/a%2eb?keep=%2e#%2e", "https://example.com/dir//a%2eb?keep=%2e#%2e"),
+            ("/%252e/%2F/%2e%2e./", "https://example.com/%252e/%2F/%2e%2e./"),
+            ("#anchor", "https://example.com/dir//#anchor"),
+        ]:
+            with self.subTest(href=href):
+                r = self.report(base + '<link rel="alternate" hreflang="fr" href="' + href + '">')
+                self.assertEqual(r["hreflang"][0]["href"], href)
+                self.assertEqual(r["hreflang"][0]["resolved_url"], target)

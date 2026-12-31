@@ -333,8 +333,34 @@ def _join_html_path(base_url: str, reference: str) -> str:
     return urllib.parse.urljoin(base_url, reference)
 
 
+def _html_dot_spelling(value: str, fallback_scheme: str) -> str:
+    """Recognize only whole HTTP(S) dot segments, never other escaped bytes."""
+    if "%2e" not in value.lower():
+        return value
+    parsed = urllib.parse.urlsplit(value)
+    if (parsed.scheme or fallback_scheme) not in {"http", "https"}:
+        return value
+    parts = parsed.path.split("/")
+    for i, part in enumerate(parts):
+        dotted = part.lower().replace("%2e", ".")
+        if dotted in {".", ".."}:
+            parts[i] = dotted
+    path = "/".join(parts)
+    if path == parsed.path:
+        return value
+    # urlunsplit alone drops explicit empty query/fragment delimiters.
+    suffix = re.search(r"[?#].*", value, re.DOTALL)
+    return urllib.parse.urlunsplit((parsed.scheme, parsed.netloc, path, "", "")) + (suffix[0] if suffix else "")
+
+
 def resolve_html_link(base_url: str, reference: str) -> str:
     """Keep a defined-but-empty query when resolving an HTML link (RFC 3986 §5.2.2)."""
+    if "%2e" in base_url.lower():
+        normalized = _html_dot_spelling(base_url, "")
+        if normalized != base_url:
+            base_url = _join_html_path("", normalized)
+    if "%2e" in reference.lower():
+        reference = _html_dot_spelling(reference, urllib.parse.urlsplit(base_url).scheme)
     resolved = _join_html_path(base_url, reference)
     ref_path_query, fragment_mark, fragment = reference.partition("#")
     # Only a fragment-only or empty reference inherits the base query.
@@ -705,6 +731,8 @@ def indexing_evidence(parser: MetaParser | None, page: dict) -> dict:
 
 
 def canonical_key(url: str) -> tuple:
+    if "%2e" in url.lower():
+        url = resolve_html_link("", url)
     parsed = urllib.parse.urlsplit(url)
     return (parsed.scheme.lower(), (parsed.hostname or "").lower(),
             parsed.port or (443 if parsed.scheme.lower() == "https" else 80),
